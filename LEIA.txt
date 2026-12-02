@@ -1,0 +1,1 @@
+Arquivos temporários para anexar na Release v3.0.1. Pode apagar este branch depois.
