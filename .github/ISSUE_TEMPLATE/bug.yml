@@ -1,0 +1,36 @@
+name: 🩸 Bug
+description: Algo quebrou, travou ou se comportou errado
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Versão do app
+      description: Aparece na barra lateral e em [cfg] → Automação
+      placeholder: "3.0.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows
+      options: ["Windows 11", "Windows 10", "Outro"]
+    validations:
+      required: true
+  - type: input
+    id: card
+    attributes:
+      label: Carta ou tela
+      placeholder: "The End → Ceifador"
+  - type: textarea
+    id: what
+    attributes:
+      label: O que aconteceu
+      description: Passo a passo para reproduzir, o que você esperava e o que aconteceu
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Saída do terminal / prints
+      description: Cole a saída do terminal do app ou anexe prints

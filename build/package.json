@@ -1,0 +1,14 @@
+{
+  "name": "day-of-judgement-build",
+  "version": "1.0.0",
+  "description": "Empacotamento do Day of Judgement para Windows x64",
+  "scripts": {
+    "build": "node build.js",
+    "update": "node ../tools/make_update.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@electron/packager": "^20.3.0"
+  },
+  "private": true
+}

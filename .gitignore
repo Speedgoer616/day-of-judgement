@@ -1,0 +1,14 @@
+# Chave privada de assinatura das atualizações — NUNCA publicar
+tools/keys/update-private.pem
+*.private.pem
+
+# Saídas e dependências
+dist/
+node_modules/
+*.zip
+__pycache__/
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store

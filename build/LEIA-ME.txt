@@ -1,0 +1,89 @@
+DAY OF JUDGEMENT v3.0.1 — limpeza e otimização para Windows 10/11 (64 bits)
+=========================================================================
+
+COMO ABRIR
+  1. Extraia a pasta inteira (não rode de dentro do .zip).
+  2. Abra "Day of Judgement.exe". O Windows vai pedir permissão de administrador (UAC) — é obrigatório.
+  3. Se o SmartScreen avisar "aplicativo não reconhecido", clique em "Mais informações" > "Executar assim mesmo".
+
+SEGURANÇA
+  - Nada é apagado na varredura. Você vê cada categoria/arquivo antes.
+  - Arquivos pessoais (The Vast / The Lonely) vão para a LIXEIRA.
+  - C:\Windows, Arquivos de Programas, Package Cache, chaves/licenças da ProgramData e suas exclusões são bloqueados.
+  - Arquivos em uso são pulados e ficam onde estão.
+  - Ajustes de registro, serviços, tarefas e inicialização são reversíveis no próprio app.
+  - Ponto de restauração antes da primeira alteração de sistema de cada sessão (configurável).
+
+NOVIDADES v3.0.1 (atualização rápida, sem novo .exe)
+- The Stranger → Instalar apps: as descrições dos 239 apps do WinUtil e os nomes das categorias agora
+  aparecem em português, espanhol, japonês, russo e coreano (o inglês continua o original).
+- Código-fonte publicado em https://github.com/Speedgoer616/day-of-judgement
+
+NOVIDADES v3.0
+- The End: Ceifador automático de processos. Finaliza o que não vale a pena estar rodando: apps da
+  Microsoft em segundo plano, Edge escondido, atualizadores/auxiliares, launchers ociosos (nunca durante
+  um jogo), sua lista "Sempre ceifar" e, se você ligar, apps com janela parados há muito tempo
+  (fechamento educado, o app pode pedir para salvar) e programas de fundo ociosos e pesados.
+  Lista "Nunca ceifar", prévia do que seria ceifado e histórico. Aba "Menos processos" com as dicas do
+  vídeo do iGust (agrupar o svchost, cortar apps de fundo).
+- WinUtil dividido pelas cartas, com textos nos 6 idiomas e NÍVEL DE PERIGO em cada opção
+  (seguro / moderado / arriscado / perigoso). Ajustes nativos, WinUtil e Win11Debloat viraram um
+  catálogo único: opções clonadas foram fundidas e cada uma aparece num lugar só.
+- Microsoft Edge (The Stranger → Microsoft Edge): "Domar" (desliga o que irrita) ou "Exterminar"
+  (desinstala com o próprio instalador da Microsoft, apaga atalhos e bloqueia a reinstalação; o WebView2
+  fica). Botão para reinstalar se precisar.
+- Atalhos: restauração do sistema, ferramentas e painéis do Windows, configurações, Modo Deus e ações
+  do app — abrir daqui ou criar na Área de Trabalho (os do app abrem já executando: tortura, RAM, ceifar).
+- Iniciar com o Windows + Cyber Tortura automática ([cfg] → Automação): preset, atraso após ligar e
+  frequência (cada boot / 1x por dia / 1x por semana), com notificação. Presets de tortura personalizados.
+- The Eye virou status completo: CPU por núcleo, clock, temperatura, memória detalhada, GPU e VRAM,
+  discos, rede, bateria, hardware (pentes de RAM, placa-mãe, BIOS, SMART dos discos) e diagnóstico de
+  saúde com atalho para a carta que resolve. Clique em "Sinais vitais" para abrir.
+- Setups: prontos (Jogos, PC fraco, Notebook, Privacidade, Trabalho, Win11Debloat, WinUtil mínimo/padrão/
+  avançado, voltar ao padrão) e criados por você — com prévia do que muda, exportar e importar.
+- Atualização rápida pelo GitHub, sem novo .exe (veja abaixo).
+- Leve em qualquer PC: PowerShell persistente para leituras (menos processos abertos), monitor em loop
+  único, "Modo leve" automático em PCs com até 4 GB/2 núcleos, opção de desligar a aceleração de GPU
+  e medidores pausados com a janela na bandeja.
+- Laudos completos e fiéis ao original em espanhol, japonês, russo e coreano + laudos do Ceifador e do Edge.
+
+ATUALIZAÇÕES RÁPIDAS (GitHub, sem baixar outro instalador)
+  O app baixa só o pacote do app (doj-app.asar, ~11 MB) da Release mais recente do repositório
+  configurado em [cfg] → Automação (padrão: Speedgoer616/day-of-judgement), confere a assinatura
+  digital e reinicia. Se a versão nova falhar ao abrir duas vezes, ele volta sozinho para a embutida.
+  Para publicar uma versão nova (no código-fonte):
+    1. cd tools && npm install @electron/asar
+    2. node tools/make_update.js 3.0.1 "o que mudou"
+    3. gh release create v3.0.1 dist/update/doj-app.asar dist/update/doj-update.json --repo Speedgoer616/day-of-judgement --notes "o que mudou"
+  A chave privada fica em tools/keys/update-private.pem. NUNCA publique esse arquivo (ele está no
+  .gitignore): quem tiver essa chave consegue assinar atualizações que o seu app aceita.
+
+NOVIDADES v2.0
+- Corrigido: erro "spawn ENAMETOOLONG" (scripts grandes agora rodam de um .ps1 temporário).
+- Corrigido: imagens do canto não cobrem mais o botão de voltar; clique abre a imagem com "Salvar imagem".
+- Funções do WinUtil (Chris Titus Tech, licença MIT) distribuídas nas cartas: ajustes e presets
+  (The Purge), instalador de apps (The Stranger), DNS (The Web), recursos do Windows e consertos
+  (The Corruption), política do Windows Update (The Desolation), painéis clássicos (The Eye),
+  preferências (The Flesh). Ajustes perigosos (remover Edge, desativar BitLocker etc.) ficaram de fora.
+- Resquícios: varre Arquivos de Programas, ProgramData, AppData e bibliotecas Steam atrás de pastas
+  de programas/jogos que não existem mais (vão para a Lixeira) e entradas de desinstalação quebradas
+  (removidas com backup .reg).
+- Modo Jogo automático (The Flesh): ao abrir um jogo da biblioteca Steam (ou programa salvo nela como
+  jogo) troca o plano de energia, purifica a RAM, dá prioridade, rebaixa o steamwebhelper e pode pausar
+  serviços/fechar apps; tudo volta ao fechar. Atalho "Steam (Leve)" e limpeza de caches da Steam.
+- Ajustes do canal iGust: compressão de memória, Ultimate Performance, GameDVR, sugestões/Bing na busca etc.
+- Idiomas: português, inglês, espanhol, japonês, russo e coreano (tela 1 da configuração).
+- Cyber Tortura (antigo Juízo Rápido): vários instrumentos juntos + presets Rotina/Semanal/Pesada.
+- Tema Vermelho (sangue / Aero vermelho) e laudos ainda mais odiosos.
+
+NOVIDADES v1.2
+  - Laudos de autópsia ao fim de cada julgamento (desligável em [cfg] > Estética).
+  - ProgramData: categorias de cache/log na The Extinction e "Raio-X da ProgramData" na The Desolation.
+  - Novos ajustes na The Flesh (Edge, EPP da CPU, prioridade, compressão de memória...), TRIM, e tarefas agendadas na The Hunt.
+  - Alternativas open source na The Stranger e um "aliado open source" em algumas cartas (instalação via winget).
+
+CRÉDITOS
+  Arte das cartas: @lucilleinks. Carta The Purge: Win11Debloat (Raphire, MIT — resources\debloat\LICENSE-Win11Debloat.txt).
+  Configurações: %APPDATA%\day-of-judgement\config.json
+
+Créditos: Win11Debloat (Raphire, MIT) · WinUtil (Chris Titus Tech, MIT) — licenças em resources/licenses.

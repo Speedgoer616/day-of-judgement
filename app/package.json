@@ -1,0 +1,12 @@
+{
+  "name": "day-of-judgement",
+  "productName": "Day of Judgement",
+  "version": "3.0.1",
+  "description": "Day of Judgement — limpeza e otimização para Windows",
+  "main": "boot.js",
+  "author": "Matheus",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "45.4.1"
+  }
+}

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data:; img-src 'self' file: data: blob:; media-src file: data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Day of Judgement</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-paper fx-scan">
+  <!-- barra de título -->
+  <header id="titlebar">
+    <div class="tb-left">
+      <span class="tb-dot"></span>
+      <span class="mono">DAY_OF_JUDGEMENT.exe</span>
+      <span class="mono dim" id="tb-status">// inicializando</span>
+    </div>
+    <div class="tb-right">
+      <button class="tb-btn mono" id="tb-settings" title="Configurações">[cfg]</button>
+      <button class="tb-btn" data-win="min" title="Minimizar">&#x2013;</button>
+      <button class="tb-btn" data-win="max" title="Maximizar">&#x25A1;</button>
+      <button class="tb-btn close" data-win="close" title="Fechar">&#x2715;</button>
+    </div>
+  </header>
+
+  <main id="stage">
+    <section id="splash" class="screen"></section>
+    <section id="setup" class="screen"></section>
+    <section id="court" class="screen"></section>
+  </main>
+
+  <div id="module" class="hidden"></div>
+  <div id="modal-root"></div>
+  <div id="toasts"></div>
+  <div class="overlay-scan"></div>
+  <div class="overlay-noise"></div>
+
+  <script src="i18n/en.js"></script><script src="i18n/es.js"></script><script src="i18n/ja.js"></script><script src="i18n/ru.js"></script><script src="i18n/ko.js"></script>
+  <script src="i18n.js"></script>
+  <script src="core.js"></script>
+  <script src="autopsy-data.js"></script>
+  <script src="autopsy-i18n.js"></script>
+  <script src="autopsy.js"></script>
+  <script src="modules.js"></script>
+  <script src="arsenal.js"></script>
+  <script src="screens.js"></script>
+</body>
+</html>
