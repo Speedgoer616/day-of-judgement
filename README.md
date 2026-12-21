@@ -36,6 +36,8 @@
 - [Recursos](#-recursos)
 - [Segurança](#-segurança)
 - [Níveis de perigo](#-níveis-de-perigo)
+- [Aliados open source](#-aliados-open-source-dentro-das-cartas)
+- [Atalhos de teclado](#-atalhos-de-teclado)
 - [Atualizações rápidas](#-atualizações-rápidas)
 - [Compilar do código-fonte](#-compilar-do-código-fonte)
 - [Estrutura do repositório](#-estrutura-do-repositório)
@@ -55,7 +57,7 @@ Por baixo da estética é uma ferramenta séria: PowerShell nativo, ajustes reve
 
 ## ⬇ Download
 
-1. Baixe `Day_of_Judgement_v3.0_win64.zip` na [Release mais recente](https://github.com/Speedgoer616/day-of-judgement/releases/latest).
+1. Baixe `Day_of_Judgement_v3.0_win64.zip` na [Release mais recente](https://github.com/Speedgoer616/day-of-judgement/releases/latest) (ou na Release mais nova que tiver o `.zip`). Ao abrir, o app se atualiza sozinho para a versão mais recente.
 2. Extraia a pasta inteira (não rode de dentro do .zip).
 3. Abra **Day of Judgement.exe** e aceite o pedido de administrador (UAC). É obrigatório: limpeza de sistema, serviços e registro exigem admin.
 4. Se o SmartScreen avisar "aplicativo não reconhecido": **Mais informações → Executar assim mesmo** (o executável não é assinado com certificado pago).
@@ -66,24 +68,54 @@ Depois de instalado, o app se atualiza sozinho pelas Releases deste repositório
 
 | Carta | Função | O que julga |
 |---|---|---|
-| **The Extinction** | Limpeza de lixo | Temporários, caches, relatórios de erro e restos de navegadores, com prévia de cada arquivo |
-| **The Vast** | Mapa de espaço | Tamanho de cada pasta da unidade; o que você escolher vai para a Lixeira |
+| **The Extinction** | Limpeza de lixo | Temporários, caches, relatórios de erro, restos de navegadores e as definições do **BleachBit** para dezenas de programas, com prévia de cada arquivo |
+| **The Vast** | Mapa de espaço | Lista, **mapa em blocos** e **tipos de arquivo** (como o WinDirStat); o que você escolher vai para a Lixeira |
 | **The Spiral** | Purificar RAM | Working sets, lista standby e cache de arquivos (mesmo método do Mem Reduct) |
 | **The Hunt** | Inicialização | Programas e tarefas agendadas que abrem com o Windows |
 | **The Flesh** | Desempenho | Modo Jogo automático (Steam), plano de energia, efeitos visuais, mouse cru |
-| **The End** | Processos | Processos ao vivo, **Ceifador automático** e ajustes para rodar menos processos |
+| **The End** | Processos | Árvore e **detalhes de cada processo** (assinatura, linha de comando, pai/filhos, rede), suspender, prioridade, **Ceifador automático** e aba Rede — como o System Informer |
 | **The Buried** | Lixeira | Ver, restaurar ou destruir de vez o que está na Lixeira |
 | **The Lonely** | Duplicados | Cópias idênticas por conteúdo; você escolhe qual sobrevive |
 | **The Desolation** | Restos do sistema | Cache do Windows Update, Otimização de Entrega, WinSxS, Windows.old |
-| **The Dark** | Privacidade | Telemetria, anúncios, IA, localização — DoJ, WinUtil e Win11Debloat sem repetição |
+| **The Dark** | Privacidade | Telemetria, anúncios, IA, localização — DoJ, WinUtil e Win11Debloat sem repetição, mais as **listas de bloqueio do simplewall** no firewall |
 | **The Slaughter** | Serviços | Lista curada com risco de cada serviço; estado original salvo para restaurar |
-| **The Stranger** | Programas | Programas, apps da Store, resquícios, alternativas open source, **remoção do Edge**, instalador de 239 apps |
-| **The Web** | Rede | DNS, IP, Winsock, ARP e ping com saída ao vivo |
+| **The Stranger** | Programas | **Desinstalação em massa silenciosa** (lógica do Bulk Crap Uninstaller), apps da Store, resquícios, alternativas open source, **remoção do Edge**, instalador de 239 apps |
+| **The Web** | Rede | DNS, IP, Winsock, ARP, ping e **firewall por programa** (ideia do simplewall) |
 | **The Corruption** | Reparo | SFC, DISM e CHKDSK |
 | **The Eye** | Monitor | CPU por núcleo, temperatura, GPU/VRAM, discos (SMART), rede, bateria e diagnóstico |
 | **The Purge** | Win11Debloat | Bloatware fora pela raiz e interface do Windows do seu jeito, com desfazer |
 
 Detalhes de cada carta em [docs/cartas.md](docs/cartas.md).
+
+## 🤝 Aliados open source dentro das cartas
+
+Cinco projetos open source que o Day of Judgement recomendava agora trabalham dentro dele. Instalar o original continua a um clique (winget ou, se falhar, direto da Release oficial no GitHub).
+
+| Projeto | Onde mora | O que veio dele |
+|---|---|---|
+| [BleachBit](https://github.com/bleachbit/bleachbit) | The Extinction | As definições de limpeza (CleanerML) de ~40 programas e 160 opções, já traduzidas pelos tradutores do BleachBit |
+| [WinDirStat](https://github.com/windirstat/windirstat) | The Vast | Mapa em blocos (treemap) e lista de tipos de arquivo |
+| [System Informer](https://github.com/winsiderss/systeminformer) | The End | Árvore, painel de detalhes, assinatura digital, suspender/retomar, prioridade, finalizar árvore, aba Rede |
+| [simplewall](https://github.com/henrypp/simplewall) | The Dark · The Web | Listas de bloqueio por IP (telemetria, Windows Update, extras) e bloqueio de internet por programa, no Firewall do Windows |
+| [Bulk Crap Uninstaller](https://github.com/BCUninstaller/Bulk-Crap-Uninstaller) | The Stranger | Detecção do tipo de desinstalador (MSI, Inno Setup, NSIS) e desinstalação em massa silenciosa |
+
+<div align="center">
+<img src="docs/img/vast-map.jpg" width="49%" alt="Mapa em blocos da The Vast">
+<img src="docs/img/end-details.jpg" width="49%" alt="Detalhes de processo da The End">
+</div>
+
+## ⌨ Atalhos de teclado
+
+| Atalho | Ação |
+|---|---|
+| `Ctrl+K` | Paleta de comandos (procura qualquer carta ou ação) |
+| `Ctrl+1` … `Ctrl+0` · `Ctrl+Shift+1` … `6` | Abre as cartas 01–16 |
+| `Ctrl+T` · `Ctrl+Shift+R` · `Ctrl+Shift+K` · `Ctrl+Shift+P` | Cyber Tortura · purificar RAM · ceifar · ponto de restauração |
+| `F1` | Lista e edição dos atalhos |
+| `Ctrl+Alt+J` | **Global:** mostra o app de qualquer lugar do Windows |
+| `Ctrl+Alt+T` · `R` · `K` · `P` · `E` | **Globais:** tortura, RAM, ceifar, ponto de restauração, The Eye |
+
+Todos podem ser trocados ou desligados em **Atalhos → Teclado**. Os globais funcionam com o app aberto ou na bandeja.
 
 ## ⚙ Recursos
 
@@ -92,7 +124,7 @@ Detalhes de cada carta em [docs/cartas.md](docs/cartas.md).
 - **Catálogo único de ajustes**: nativos, WinUtil e Win11Debloat fundidos (cerca de 45 opções clonadas viraram uma só), cada um na carta certa e com nível de perigo.
 - **Microsoft Edge**: "Domar" (desliga o que irrita) ou "Exterminar" (desinstala pelo próprio instalador da Microsoft e bloqueia a volta; o WebView2 fica).
 - **Setups**: Jogos, PC fraco, Notebook, Privacidade, Trabalho, Win11Debloat, presets do WinUtil e "voltar ao padrão" — ou monte o seu, com prévia, exportar e importar.
-- **Atalhos**: restauração do sistema, painéis clássicos, Configurações, Modo Deus e ações do app na Área de Trabalho.
+- **Atalhos**: teclado (paleta, cartas e ações, inclusive globais) e atalhos do computador — restauração do sistema, painéis clássicos, Configurações, Modo Deus e ações do app na Área de Trabalho.
 - **Automação**: iniciar com o Windows (tarefa agendada com privilégio), tortura automática por boot/dia/semana, Ceifador em segundo plano.
 - **Leve em qualquer PC**: um PowerShell persistente para leituras, monitor em loop único, Modo leve automático em PCs com até 4 GB ou 2 núcleos.
 - **Temas e idiomas**: azul, void e vermelho; português, inglês, espanhol, japonês, russo e coreano (incluindo laudos e descrições do WinUtil).
@@ -173,6 +205,8 @@ docs/                documentação e imagens
 - [x] 6 idiomas
 - [x] Ceifador automático, Cyber Tortura e automação no boot
 - [x] Atualização assinada pelo GitHub
+- [x] Aliados open source integrados às cartas
+- [x] Atalhos de teclado (locais e globais)
 - [ ] Instalador (.exe/.msi) além do .zip
 - [ ] Agendar limpezas específicas por carta
 - [ ] Relatório exportável do The Eye
@@ -182,6 +216,7 @@ docs/                documentação e imagens
 - Código do Day of Judgement: [MIT](LICENSE) © 2026 Matheus.
 - [WinUtil](https://github.com/ChrisTitusTech/winutil) — Chris Titus Tech, MIT.
 - [Win11Debloat](https://github.com/Raphire/Win11Debloat) — Raphire, MIT.
+- [BleachBit](https://github.com/bleachbit/bleachbit) — definições de limpeza, GPL-3.0 · [simplewall](https://github.com/henrypp/simplewall) — listas de bloqueio, GPL-3.0 · ideias do [WinDirStat](https://github.com/windirstat/windirstat), [System Informer](https://github.com/winsiderss/systeminformer) e [Bulk Crap Uninstaller](https://github.com/BCUninstaller/Bulk-Crap-Uninstaller).
 - Arte das cartas: **@lucilleinks**.
 - Dicas de processos do canal **iGust** (@igustt).
 - Fontes: JetBrains Mono, VT323, Instrument Serif e Space Grotesk (SIL Open Font License).

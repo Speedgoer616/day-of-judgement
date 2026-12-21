@@ -169,11 +169,14 @@ function importSetup() {
 }
 
 // ---------- ATALHOS ----------
-async function openShortcuts() {
-  let list = []; try { list = await api('sc:list'); } catch (e) { return toast(e.message, true); }
+let scOpen = false;
+async function openShortcuts(tab = 'keys') {
+  if (scOpen) return; scOpen = true;
+  let list = []; try { list = await api('sc:list'); } catch (e) { scOpen = false; return toast(e.message, true); }
   const secs = [...new Set(list.map(s => s.sec))];
-  modal({ title: 'ATALHOS', heading: 'Atalhos do computador', wide: true, buttons: [{ label: 'Fechar', value: false, cls: 'ghost' }],
-    body: `<p class="small" style="margin-bottom:10px">Abra direto daqui ou crie um atalho na Área de Trabalho. Os atalhos do Day of Judgement abrem o app já executando a ação.</p><input class="field searchbox" id="sc-q" placeholder="buscar..." style="width:100%;margin-bottom:8px"><div id="sc-list" style="max-height:58vh;overflow:auto"></div>`,
+  modal({ title: 'ATALHOS', heading: 'Atalhos', wide: true, buttons: [{ label: 'Fechar', value: false, cls: 'ghost' }],
+    body: `<div class="tabs" style="margin-bottom:12px"><button data-sct="keys" class="${tab === 'keys' ? 'on' : ''}">Teclado</button><button data-sct="pc" class="${tab === 'pc' ? 'on' : ''}">Atalhos do computador</button></div>
+      <div id="sc-keys" class="${tab === 'keys' ? '' : 'hidden'}"></div><div id="sc-pc" class="${tab === 'pc' ? '' : 'hidden'}"><p class="small" style="margin-bottom:10px">Abra direto daqui ou crie um atalho na Área de Trabalho. Os atalhos do Day of Judgement abrem o app já executando a ação.</p><input class="field searchbox" id="sc-q" placeholder="buscar..." style="width:100%;margin-bottom:8px"><div id="sc-list" style="max-height:58vh;overflow:auto"></div></div>`,
     onMount: (mb) => {
       const draw = (q = '') => {
         $('#sc-list', mb).innerHTML = secs.map(sec => { const l = list.filter(s => s.sec === sec && (!q || (s.n + ' ' + (s.d || '')).toLowerCase().includes(q))); if (!l.length) return ''; return `<div class="group-title">${esc(sec)}</div><div class="sc-grid">${l.map(s => `<div class="sc"><b>${esc(s.n)}</b>${s.danger ? ' ' + dangerChip(s.danger) : ''}${s.d ? `<span class="tiny dim">${esc(s.d)}</span>` : ''}<span class="sc-b"><button class="btn sm" data-run="${s.id}">${s.doj === 'godmode' ? 'Criar' : 'Abrir'}</button>${s.deskable && s.doj !== 'godmode' ? `<button class="btn sm ghost" data-desk="${s.id}" title="criar atalho na Área de Trabalho">▤ Área de trabalho</button>` : ''}</span></div>`).join('')}</div>`; }).join('');
@@ -186,11 +189,14 @@ async function openShortcuts() {
       };
       $('#sc-q', mb).oninput = e => draw(e.target.value.toLowerCase());
       draw();
-    } });
+      hotkeysView($('#sc-keys', mb));
+      $$('[data-sct]', mb).forEach(b => b.onclick = () => { $$('[data-sct]', mb).forEach(x => x.classList.toggle('on', x === b)); $('#sc-keys', mb).classList.toggle('hidden', b.dataset.sct !== 'keys'); $('#sc-pc', mb).classList.toggle('hidden', b.dataset.sct !== 'pc'); });
+    } }).then(() => { scOpen = false; });
 }
 
 // ---------- AÇÕES RÁPIDAS (atalhos de mesa, bandeja, linha de comando) ----------
 async function doAction(kind) {
+  if (String(kind).startsWith('card:')) { if (!STATE.cfg.setupDone) return; if (!$('#module').classList.contains('hidden')) closeModule(); return openModule(kind.slice(5)); }
   if (kind === 'restore') { toast('Criando ponto de restauração...'); const r = await api('sys:restorePoint'); r === 'ok' ? (toast('Ponto de restauração criado ✓'), notify('Day of Judgement', tr('Ponto de restauração criado.'))) : toast(r, true); return; }
   if (kind === 'explorer') { await api('debloat:explorer'); return toast('Explorer reiniciado'); }
   if (kind === 'flushdns') { await api('action', 'flushdns', 'x'); return toast('Cache DNS limpo'); }

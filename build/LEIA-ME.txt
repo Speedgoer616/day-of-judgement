@@ -1,4 +1,4 @@
-DAY OF JUDGEMENT v3.0.1 — limpeza e otimização para Windows 10/11 (64 bits)
+DAY OF JUDGEMENT v3.1 — limpeza e otimização para Windows 10/11 (64 bits)
 =========================================================================
 
 COMO ABRIR
@@ -13,6 +13,24 @@ SEGURANÇA
   - Arquivos em uso são pulados e ficam onde estão.
   - Ajustes de registro, serviços, tarefas e inicialização são reversíveis no próprio app.
   - Ponto de restauração antes da primeira alteração de sistema de cada sessão (configurável).
+
+NOVIDADES v3.1 (atualização rápida, sem novo .exe)
+- Os 5 aliados open source agora moram dentro das cartas:
+  - The Extinction: definições de limpeza do BleachBit para dezenas de programas (só aparecem os que existem no PC; nada vem marcado).
+  - The Vast: mapa em blocos (treemap) e lista de tipos de arquivo, como o WinDirStat.
+  - The End: árvore de processos e painel de detalhes (caminho, linha de comando, pai/filhos, assinatura digital, conexões,
+    serviços), suspender/retomar, prioridade, finalizar árvore e aba Rede — como o System Informer.
+  - The Dark: listas de bloqueio do simplewall (telemetria, Windows Update, extras) aplicadas no Firewall do Windows.
+  - The Web e The End → Rede: bloquear/liberar a internet de qualquer programa (regras do Firewall do Windows, ideia do simplewall).
+  - The Stranger: desinstalação em massa e silenciosa (MSI, Inno Setup, NSIS e o comando silencioso do programa), um por vez,
+    com conferência no fim e caça aos resquícios — a lógica do Bulk Crap Uninstaller.
+- Instalar os aliados/apps do WinUtil: o winget é procurado também fora do PATH, usa a fonte "winget", conserta a fonte sozinho;
+  se ainda falhar, os aliados são baixados da Release oficial do projeto no GitHub e instalados em silêncio. A saída aparece ao vivo.
+- Atalhos de teclado (botão Atalhos ou F1): Ctrl+K paleta de comandos, Ctrl+1…0 e Ctrl+Shift+1…6 abrem as cartas, Ctrl+T Cyber Tortura...
+  Atalhos globais (Ctrl+Alt+J mostrar o app, Ctrl+Alt+T tortura, Ctrl+Alt+R RAM, Ctrl+Alt+K ceifar, Ctrl+Alt+P ponto de restauração,
+  Ctrl+Alt+E The Eye). Todos podem ser trocados ou desligados.
+- Cópia travada: se uma cópia escondida do app parar de responder, abrir de novo avisa e oferece fechar a travada.
+- Traduções: textos que tinham ficado em português nos outros idiomas foram traduzidos.
 
 NOVIDADES v3.0.1 (atualização rápida, sem novo .exe)
 - The Stranger → Instalar apps: as descrições dos 239 apps do WinUtil e os nomes das categorias agora

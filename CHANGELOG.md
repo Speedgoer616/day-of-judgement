@@ -3,6 +3,22 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 Versões de correção (x.y.**z**) chegam como atualização rápida, sem novo executável.
 
+## [3.1.0] — 2026-12-21
+
+### Adicionado
+- **BleachBit na The Extinction**: definições de limpeza (CleanerML) de ~40 programas e 160 opções, com as traduções do próprio BleachBit. Só aparecem os programas encontrados no PC, nada vem marcado, avisos do BleachBit aparecem em cada opção e o app avisa quando o programa está aberto.
+- **WinDirStat na The Vast**: abas *Mapa* (treemap clicável) e *Tipos de arquivo*.
+- **System Informer na The End**: árvore de processos, painel de detalhes (caminho, linha de comando, usuário, pai/filhos, assinatura digital, versão, serviços, conexões), suspender/retomar, prioridade, finalizar árvore e aba **Rede**.
+- **simplewall**: listas de bloqueio por IP (telemetria, Windows Update, extras) como ajustes da The Dark, e bloqueio de internet por programa na The Web e na aba Rede — tudo em regras reversíveis do Firewall do Windows.
+- **Bulk Crap Uninstaller na The Stranger**: desinstalação em massa e silenciosa (MSI, Inno Setup, NSIS ou o comando silencioso do programa), um por vez, conferindo no fim e oferecendo caçar os resquícios.
+- **Atalhos de teclado**: paleta de comandos (`Ctrl+K`), cartas (`Ctrl+1`…), ações e atalhos globais (`Ctrl+Alt+…`), todos configuráveis.
+- Aviso de **cópia travada**: abrir o app quando uma cópia escondida parou de responder oferece fechá-la.
+
+### Corrigido
+- **Instalação dos apps open source**: o winget agora é encontrado fora do PATH, usa a fonte `winget`, conserta a fonte sozinho e mostra a saída ao vivo. Se ainda falhar, os aliados são baixados da Release oficial no GitHub e instalados em silêncio, e a instalação é conferida no registro.
+- A interface recarrega sozinha se o processo da tela cair.
+- Textos que tinham ficado em português nos outros idiomas (Extinção, Vasto, Teia, Estranho, configuração).
+
 ## [3.0.1] — 2026-12-02
 
 ### Adicionado
@@ -52,5 +68,6 @@ Versões de correção (x.y.**z**) chegam como atualização rápida, sem novo e
 ### Adicionado
 - Primeira versão: tela "Foda-se seu computador", configuração inicial, tribunal com as cartas, temas azul e void, limpeza segura com prévia e Lixeira.
 
+[3.1.0]: https://github.com/Speedgoer616/day-of-judgement/releases/tag/v3.1.0
 [3.0.1]: https://github.com/Speedgoer616/day-of-judgement/releases/tag/v3.0.1
 [3.0.0]: https://github.com/Speedgoer616/day-of-judgement/releases/tag/v3.0.0

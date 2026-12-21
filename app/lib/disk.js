@@ -20,6 +20,7 @@ async function scanTree(root, onProgress) {
   root = path.resolve(root);
   const nodes = new Map();
   const top = [];
+  const exts = new Map();
   let files = 0, bytes = 0, last = 0;
   const mk = (p, parent, depth) => { const n = { p, parent, depth, size: 0, files: 0, kids: [] }; nodes.set(p.toLowerCase(), n); if (parent) parent.kids.push(n); return n; };
   const rootNode = mk(root, null, 0);
@@ -36,6 +37,8 @@ async function scanTree(root, onProgress) {
         try {
           const s = await fsp.lstat(p);
           node.size += s.size; node.files++; files++; bytes += s.size;
+          const dot = it.name.lastIndexOf('.'); const ext = dot > 0 && it.name.length - dot <= 12 ? it.name.slice(dot).toLowerCase() : '(sem extensão)';
+          const e = exts.get(ext); if (e) { e.size += s.size; e.count++; } else exts.set(ext, { size: s.size, count: 1 });
           if (s.size > 50e6) { top.push({ p, size: s.size, mtime: s.mtimeMs }); if (top.length > 400) { top.sort((a, b) => b.size - a.size); top.length = 200; } }
         } catch {}
       }
@@ -48,7 +51,7 @@ async function scanTree(root, onProgress) {
   const all = [...nodes.values()].sort((a, b) => b.depth - a.depth);
   for (const n of all) { n.total = (n.total || 0) + n.size; n.totalFiles = (n.totalFiles || 0) + n.files; if (n.parent) { n.parent.total = (n.parent.total || 0) + n.total; n.parent.totalFiles = (n.parent.totalFiles || 0) + n.totalFiles; } }
   top.sort((a, b) => b.size - a.size); top.length = Math.min(top.length, 200);
-  tree = { root, nodes, top };
+  tree = { root, nodes, top, exts };
   return { root, total: rootNode.total, files: rootNode.totalFiles, cancelled: cancelFlag };
 }
 
@@ -69,6 +72,27 @@ async function children(dir) {
   }
   out.sort((a, b) => (b.size || 0) - (a.size || 0));
   return { dir, size: node ? node.total : null, items: out, parent: path.dirname(dir) !== dir ? path.dirname(dir) : null, inTree: !!node };
+}
+
+// Tipos de arquivo (como a lista de extensões do WinDirStat)
+function extensions(limit = 80) {
+  if (!tree || !tree.exts) return { total: 0, items: [] };
+  const items = [...tree.exts.entries()].map(([ext, v]) => ({ ext, ...v })).sort((a, b) => b.size - a.size);
+  const total = items.reduce((a, x) => a + x.size, 0);
+  return { total, count: items.length, items: items.slice(0, limit) };
+}
+// Blocos para o mapa em árvore (treemap) de uma pasta: até 2 níveis, só o que pesa
+function treemap(dir, depth = 2) {
+  if (!tree) return null;
+  const node = tree.nodes.get(path.resolve(dir).toLowerCase());
+  if (!node) return null;
+  const mk = (n, d) => {
+    const kids = d > 0 ? n.kids.filter(k => (k.total || 0) > 0).sort((a, b) => b.total - a.total).slice(0, 40).map(k => mk(k, d - 1)) : [];
+    const rest = (n.total || 0) - kids.reduce((a, k) => a + k.size, 0);
+    if (kids.length && rest > 0) kids.push({ name: '(arquivos)', p: n.p, size: rest, files: true });
+    return { name: path.basename(n.p) || n.p, p: n.p, size: n.total || 0, kids };
+  };
+  return mk(node, depth);
 }
 
 function topFiles() { return tree ? tree.top.map(f => ({ ...f, name: path.basename(f.p), ...classify(f.p) })) : []; }
@@ -164,4 +188,4 @@ async function duplicates(root, minSize, onProgress) {
   return groups;
 }
 
-module.exports = { scanTree, cancel, children, topFiles, forget, peek, duplicates };
+module.exports = { scanTree, cancel, children, topFiles, forget, peek, duplicates, extensions, treemap };

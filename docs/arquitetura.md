@@ -31,6 +31,11 @@ Day of Judgement.exe (Electron 45, requireAdministrator)
 | `lib/edge.js` | Estado, remoção, bloqueio e reinstalação do Microsoft Edge |
 | `lib/shortcuts.js` | Atalhos do Windows e do app |
 | `lib/updater.js` | Atualização rápida assinada |
+| `lib/allies.js` | Instalação dos aliados e apps do WinUtil (winget com conserto da fonte; Release oficial no GitHub como reserva) |
+| `lib/procx.js` | Árvore, detalhes, assinatura, conexões, suspender e prioridade de processos (estilo System Informer) |
+| `lib/firewall.js`, `simplewall-blocklist.json` | Listas de bloqueio do simplewall e bloqueio por programa no Firewall do Windows |
+| `lib/uninst.js` | Desinstalação em massa silenciosa (lógica do Bulk Crap Uninstaller) |
+| `lib/bleachbit-data.json` | Definições CleanerML do BleachBit usadas pela The Extinction (`cleaner.bleachbitCategories`) |
 
 ## Interface (`app/renderer/`)
 
@@ -41,6 +46,7 @@ Day of Judgement.exe (Electron 45, requireAdministrator)
 | `screens.js` | Splash, configuração inicial, tribunal, Cyber Tortura, automação |
 | `modules.js` | Módulo de cada carta e o `catalogView` com chips de perigo |
 | `arsenal.js` | Setups, atalhos, ações rápidas, notificações e tela de atualização |
+| `keys.js` | Atalhos de teclado: paleta de comandos, teclas das cartas, atalhos globais configuráveis |
 | `autopsy*.js` | Laudos de autópsia e seus textos em cada idioma |
 | `i18n.js`, `i18n/*.js` | Tradutor de DOM: dicionários indexados pelo texto em português, com padrões `{}` |
 
@@ -56,5 +62,7 @@ A interface é escrita em português. `i18n.js` observa o DOM e troca cada texto
 | `gen_debloat.py` | `app/lib/debloat-data.json` e os `.reg` a partir do Win11Debloat |
 | `i18n/catalog_text.py` | `app/lib/catalog-text.json` (ajustes do catálogo nos 6 idiomas) |
 | `i18n/gen_wu_apps.py` | `app/lib/winutil-apps-i18n.json` (descrições dos apps do WinUtil) |
-| `i18n/merge_v3.py` | Blocos `/*v3*/` dos dicionários da interface |
+| `i18n/merge_v3.py`, `i18n/merge_v31.py` | Blocos `/*v3*/` e `/*v31*/` dos dicionários da interface |
+| `gen_bleachbit.py` | `app/lib/bleachbit-data.json` a partir do repositório do BleachBit |
+| `gen_simplewall.py` | `app/lib/simplewall-blocklist.json` a partir do repositório do simplewall |
 | `make_update.js` | Pacote de atualização assinado (`dist/update/`) |

@@ -1,5 +1,5 @@
 // Day of Judgement — processo principal
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, Tray, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, Tray, nativeImage, globalShortcut } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
@@ -19,6 +19,10 @@ const reaper = require('./lib/reaper');
 const monitor = require('./lib/monitor');
 const shortcuts = require('./lib/shortcuts');
 const updater = require('./lib/updater');
+const allies = require('./lib/allies');
+const procx = require('./lib/procx');
+const firewall = require('./lib/firewall');
+const uninst = require('./lib/uninst');
 const os = require('os');
 
 let win = null;
@@ -30,10 +34,30 @@ try { const pre = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 
 
 const doArg = (argv) => { const a = (argv || []).find(x => String(x).startsWith('--do=')); return a ? a.slice(5) : null; };
 let pendingDo = doArg(process.argv);
-if (!app.requestSingleInstanceLock()) { app.quit(); }
+// Uma cópia só. Se já existe outra, ela recebe o pedido e mostra a janela. Se a outra estiver travada
+// (sem sinal de vida há mais de 20 s), esta cópia avisa e oferece fechar a travada em vez de sumir calada.
+const PRIMARY = app.requestSingleInstanceLock();
+const alivePath = () => path.join(app.getPath('userData'), 'instance.json');
+if (!PRIMARY) {
+  app.whenReady().then(async () => {
+    let a = null; try { a = JSON.parse(fs.readFileSync(alivePath(), 'utf8')); } catch {}
+    const stale = a && a.pid && a.pid !== process.pid && Date.now() - (a.t || 0) > 20000;
+    if (stale) {
+      const pt = !/^en|^es|^ja|^ru|^ko/.test(a.lang || 'pt');
+      const r = await dialog.showMessageBox({ type: 'warning', title: 'Day of Judgement', buttons: pt ? ['Fechar a cópia travada e abrir', 'Cancelar'] : ['Close the stuck copy and open', 'Cancel'], defaultId: 0, cancelId: 1,
+        message: pt ? 'Outra cópia do Day of Judgement está aberta, mas parou de responder.' : 'Another copy of Day of Judgement is open but stopped responding.',
+        detail: pt ? `Processo ${a.pid}${a.ver ? ' (v' + a.ver + ')' : ''}. Fechar ela libera o app para abrir de novo.` : `Process ${a.pid}${a.ver ? ' (v' + a.ver + ')' : ''}. Closing it lets the app open again.` });
+      if (r.response === 0) { try { require('child_process').execFileSync('taskkill.exe', ['/PID', String(a.pid), '/T', '/F'], { windowsHide: true }); } catch {} app.relaunch(); }
+    }
+    app.exit(0);
+  });
+}
 app.on('second-instance', (_e, argv) => {
   const d = doArg(argv);
-  if (win) { if (d) send('do', d); if (!d || d === 'tortura') { win.show(); if (win.isMinimized()) win.restore(); win.focus(); } }
+  if (!win || win.isDestroyed()) { createWindow(); return; }
+  try { if (win.webContents.isCrashed()) win.reload(); } catch {}
+  if (d) send('do', d);
+  if (!d || d === 'tortura' || d.startsWith('card:')) { win.show(); if (win.isMinimized()) win.restore(); win.focus(); }
 });
 
 // ---------- Configurações ----------
@@ -47,6 +71,8 @@ const DEFAULTS = {
   reaper: { auto: false, every: 10, notify: true, cats: { ms: true, edge: true, updaters: true, launchers: false }, always: [], never: [], idleApps: { on: false, min: 60 }, idleBg: { on: false, min: 30, mb: 150 } },
   perf: { lite: 'auto', gpu: true }, update: { repo: 'Speedgoer616/day-of-judgement', auto: true, last: 0 },
   setups: [], torturePresets: [], history: [],
+  hotkeys: { global: true, tray: false, globalMap: { show: 'Ctrl+Alt+J', tortura: 'Ctrl+Alt+T', ram: 'Ctrl+Alt+R', reap: 'Ctrl+Alt+K', restore: 'Ctrl+Alt+P', eye: 'Ctrl+Alt+E' }, localMap: {} },
+  bleachbit: true
 };
 let cfg = { ...DEFAULTS };
 function loadCfg() {
@@ -54,6 +80,7 @@ function loadCfg() {
     cfg.boot = { ...DEFAULTS.boot, ...cfg.boot, tortura: { ...DEFAULTS.boot.tortura, ...(cfg.boot || {}).tortura } };
     cfg.reaper = { ...DEFAULTS.reaper, ...cfg.reaper, cats: { ...DEFAULTS.reaper.cats, ...(cfg.reaper || {}).cats }, idleApps: { ...DEFAULTS.reaper.idleApps, ...(cfg.reaper || {}).idleApps }, idleBg: { ...DEFAULTS.reaper.idleBg, ...(cfg.reaper || {}).idleBg } };
     cfg.perf = { ...DEFAULTS.perf, ...cfg.perf }; cfg.update = { ...DEFAULTS.update, ...cfg.update };
+    cfg.hotkeys = { ...DEFAULTS.hotkeys, ...cfg.hotkeys, globalMap: { ...DEFAULTS.hotkeys.globalMap, ...(cfg.hotkeys || {}).globalMap }, localMap: { ...(cfg.hotkeys || {}).localMap } };
     if (cfg.game.autostart && !cfg.boot.start) cfg.boot.start = true; } catch {}
   cfg.restoreDoneSession = false;
   safety.configure({ exclusions: cfg.exclusions, selfDir: path.dirname(app.getPath('exe')) });
@@ -88,10 +115,11 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
   // com vigias ligados (Modo Jogo, Ceifador, início com o Windows), fechar manda para a bandeja
   win.on('close', (e) => { if (!quitting && keepAlive()) { e.preventDefault(); win.hide(); ensureTray(); } });
+  win.webContents.on('render-process-gone', (_e, d) => { log('err', 'interface caiu (' + (d && d.reason) + ') — recarregando'); if (!quitting) setTimeout(() => { try { win.reload(); } catch {} }, 800); });
   if (process.argv.includes('--tray')) win.once('ready-to-show', () => { win.hide(); ensureTray(); });
   win.webContents.once('did-finish-load', () => { setTimeout(() => updater.markGood(), 15000); if (pendingDo) { const d = pendingDo; pendingDo = null; setTimeout(() => send('do', d), 2500); } });
 }
-const keepAlive = () => (cfg.game.enabled && cfg.game.tray) || cfg.reaper.auto || cfg.boot.start;
+const keepAlive = () => (cfg.game.enabled && cfg.game.tray) || cfg.reaper.auto || cfg.boot.start || (cfg.hotkeys.global && cfg.hotkeys.tray);
 let tray = null, quitting = false;
 function ensureTray() {
   if (tray) return;
@@ -103,15 +131,21 @@ function ensureTray() {
     { type: 'separator' }, { label: T('Sair', 'Quit'), click: () => { quitting = true; app.quit(); } }]));
   tray.on('double-click', () => { win.show(); win.focus(); });
 }
-app.on('before-quit', () => { quitting = true; gamer.stop(); monitor.stop(); PS.psStop(); });
+app.on('before-quit', () => { quitting = true; gamer.stop(); monitor.stop(); PS.psStop(); if (PRIMARY) { try { fs.unlinkSync(alivePath()); } catch {} } });
 
 app.whenReady().then(() => {
+  if (!PRIMARY) return;
+  const beat = () => { try { fs.mkdirSync(app.getPath('userData'), { recursive: true }); fs.writeFileSync(alivePath(), JSON.stringify({ pid: process.pid, t: Date.now(), ver: APP_VERSION, lang: cfg.lang })); } catch {} };
+  beat(); setInterval(beat, 5000);
   if (app.isPackaged) debloat.setRegRoot(path.join(process.resourcesPath, 'debloat'));
   loadCfg(); createWindow();
   if (cfg.game.enabled) setTimeout(() => gamer.start(cfg, (d) => send('game', d), log).catch(e => log('err', 'modo jogo: ' + e.message)), 4000);
   if (keepAlive() && process.argv.includes('--tray')) ensureTray();
+  registerHotkeys();
   reaperLoop();
 });
+
+
 app.on('window-all-closed', () => { if (!keepAlive() || quitting) app.quit(); });
 
 // ---------- Ceifador automático (roda no processo principal: funciona com a janela escondida) ----------
@@ -175,7 +209,11 @@ async function steamCategories() {
     { id: 'steam_temp', group: 'Jogos & GPU', name: 'Steam — temporários de download', desc: 'steamapps\\temp: sobras de downloads e atualizações interrompidas.', def: true, targets: c.temp.map(p => ({ path: p, mode: 'contents' })) },
   ];
 }
-handle('clean:scan', async () => cleaner.scan(cfg, (n) => send('progress', { scope: 'clean', msg: 'varrendo ' + n }), await steamCategories()));
+async function procNames() { try { const r = await PS.run('tasklist.exe', ['/fo', 'csv', '/nh'], { timeout: 15000 }); return r.out.split(/\r?\n/).map(l => (l.match(/^"([^"]+)"/) || [])[1]).filter(Boolean); } catch { return []; } }
+handle('clean:scan', async () => {
+  const extra = [...await steamCategories(), ...(cfg.bleachbit === false ? [] : cleaner.bleachbitCategories(cfg.lang || 'pt'))];
+  return cleaner.scan(cfg, (n) => send('progress', { scope: 'clean', msg: 'varrendo ' + n }), extra, await procNames());
+});
 handle('clean:list', (id) => cleaner.list(id));
 handle('clean:run', async (ids, exclude) => {
   log('warn', `executando extinção em ${ids.length} categoria(s)...`);
@@ -190,6 +228,8 @@ handle('disk:scan', (root) => disk.scanTree(root, (p) => send('progress', { scop
 handle('disk:cancel', () => disk.cancel());
 handle('disk:children', (d) => disk.children(d));
 handle('disk:top', () => disk.topFiles());
+handle('disk:ext', () => disk.extensions());
+handle('disk:treemap', (p) => disk.treemap(p));
 handle('disk:peek', (p) => disk.peek(p));
 handle('disk:classify', (p) => safety.classify(p));
 handle('disk:dups', (root, min) => disk.duplicates(root, min, (p) => send('progress', { scope: 'lonely', ...p })));
@@ -269,7 +309,21 @@ handle('debloat:remove', async (ids, streamId) => { await guard(); const r = awa
 handle('tasks:list', () => sys.tasks());
 handle('tasks:set', async (p, name, en) => { await guard(); return sys.taskSet(p, name, en); });
 // aliados open source
-handle('winget:install', (id, streamId) => sys.wingetInstall(id, (d) => send('stream', { id: streamId, data: d })));
+handle('winget:install', (id, streamId) => allies.install(id, (d) => send('stream', { id: streamId, data: d })));
+handle('ally:install', (id, streamId) => allies.install(id, (d) => send('stream', { id: streamId, data: d })));
+handle('ally:winget', () => allies.findWinget());
+handle('procx:tree', () => procx.tree());
+handle('procx:details', (pid) => procx.details(pid));
+handle('procx:suspend', (pid, on) => procx.suspend(pid, on));
+handle('procx:priority', (pid, cls) => procx.priority(pid, cls));
+handle('procx:killTree', (pid) => procx.killTree(pid));
+handle('procx:net', () => procx.connections());
+handle('fw:status', () => firewall.status());
+handle('fw:apps', () => firewall.blockedApps());
+handle('fw:block', (p, on) => firewall.blockApp(p, on));
+handle('pickExe', async () => { const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Programas', extensions: ['exe'] }] }); return r.canceled ? null : r.filePaths[0]; });
+handle('uninst:analyze', (list) => uninst.analyze(list));
+handle('uninst:run', (list, streamId) => uninst.run(list, (d) => send('stream', { id: streamId, data: d })));
 // DESOLATION — raio-X da ProgramData
 handle('pd:xray', async () => {
   const fsp = fs.promises;
@@ -395,3 +449,28 @@ handle('upd:rollback', () => updater.rollback());
 handle('notify', (title, body) => { try { const { Notification } = require('electron'); new Notification({ title, body, icon: path.join(__dirname, 'assets', 'icon.png') }).show(); } catch {} return true; });
 handle('history:add', (h) => { cfg.history = [h, ...(cfg.history || [])].slice(0, 30); saveCfg(); return cfg.history; });
 handle('show', () => { win.show(); win.focus(); });
+
+// ---------- Atalhos de teclado globais (funcionam com o app aberto ou na bandeja) ----------
+let hkResult = {};
+function hotkeyFire(act) {
+  if (!win || win.isDestroyed()) return;
+  if (act === 'show' || act.startsWith('card:') || act === 'eye') { win.show(); if (win.isMinimized()) win.restore(); win.focus(); }
+  if (act === 'show') return;
+  send('do', act === 'eye' ? 'card:eye' : act);
+}
+function registerHotkeys() {
+  try { globalShortcut.unregisterAll(); } catch {}
+  hkResult = {};
+  if (!cfg.hotkeys || !cfg.hotkeys.global) return hkResult;
+  for (const [act, acc] of Object.entries(cfg.hotkeys.globalMap || {})) {
+    if (!acc) continue;
+    try { hkResult[act] = globalShortcut.register(acc, () => hotkeyFire(act)); } catch { hkResult[act] = false; }
+    if (!hkResult[act]) log('warn', `atalho ${acc} já está em uso por outro programa`);
+  }
+  return hkResult;
+}
+handle('hotkeys:set', (h) => { cfg.hotkeys = { ...cfg.hotkeys, ...h, globalMap: { ...cfg.hotkeys.globalMap, ...(h.globalMap || {}) }, localMap: { ...cfg.hotkeys.localMap, ...(h.localMap || {}) } }; saveCfg(); return { cfg: cfg.hotkeys, result: registerHotkeys() }; });
+handle('hotkeys:reset', () => { cfg.hotkeys = JSON.parse(JSON.stringify(DEFAULTS.hotkeys)); saveCfg(); return { cfg: cfg.hotkeys, result: registerHotkeys() }; });
+handle('hotkeys:status', () => hkResult);
+handle('hotkeys:pause', (on) => { if (on) { try { globalShortcut.unregisterAll(); } catch {} } else registerHotkeys(); return true; });
+app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch {} });

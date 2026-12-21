@@ -44,22 +44,36 @@ Once installed, the app updates itself from this repository's Releases. Pick the
 
 | Card | Role | What it judges |
 |---|---|---|
-| **The Extinction** | Junk cleanup | Temp files, caches, error reports and browser leftovers, with a preview of every file |
-| **The Vast** | Space map | Size of every folder on a drive; what you pick goes to the Recycle Bin |
+| **The Extinction** | Junk cleanup | Temp files, caches, error reports, browser leftovers and **BleachBit**'s definitions for dozens of programs, with a preview of every file |
+| **The Vast** | Space map | List, **block map** and **file types** (like WinDirStat); what you pick goes to the Recycle Bin |
 | **The Spiral** | RAM purge | Working sets, standby list and file cache (same method as Mem Reduct) |
 | **The Hunt** | Startup | Programs and scheduled tasks that launch with Windows |
 | **The Flesh** | Performance | Automatic Game Mode (Steam), power plan, visual effects, raw mouse input |
-| **The End** | Processes | Live process list, **automatic Reaper** and tweaks to run fewer processes |
+| **The End** | Processes | Tree and **per-process details** (signature, command line, parent/children, network), suspend, priority, **automatic Reaper** and a Network tab — like System Informer |
 | **The Buried** | Recycle Bin | Browse, restore or permanently destroy what's in the bin |
 | **The Lonely** | Duplicates | Identical copies by content; you choose which one survives |
 | **The Desolation** | System leftovers | Windows Update cache, Delivery Optimization, WinSxS, Windows.old |
-| **The Dark** | Privacy | Telemetry, ads, AI, location — DoJ, WinUtil and Win11Debloat, no duplicates |
+| **The Dark** | Privacy | Telemetry, ads, AI, location — DoJ, WinUtil and Win11Debloat, no duplicates, plus **simplewall blocklists** in the firewall |
 | **The Slaughter** | Services | Curated list with risk per service; original state saved for restore |
-| **The Stranger** | Programs | Programs, Store apps, leftovers, open source alternatives, **Edge removal**, 239-app installer |
-| **The Web** | Network | DNS, IP, Winsock, ARP and ping with live output |
+| **The Stranger** | Programs | **Silent bulk uninstall** (Bulk Crap Uninstaller logic), Store apps, leftovers, open source alternatives, **Edge removal**, 239-app installer |
+| **The Web** | Network | DNS, IP, Winsock, ARP, ping and **per-program firewall** (simplewall's idea) |
 | **The Corruption** | Repair | SFC, DISM and CHKDSK |
 | **The Eye** | Monitor | Per-core CPU, temperature, GPU/VRAM, disks (SMART), network, battery and health check |
 | **The Purge** | Win11Debloat | Bloatware removed at the root and the Windows UI your way, with undo |
+
+## 🤝 Open-source allies inside the cards
+
+| Project | Lives in | What came from it |
+|---|---|---|
+| [BleachBit](https://github.com/bleachbit/bleachbit) | The Extinction | CleanerML definitions for ~40 programs and 160 options, already translated by BleachBit's translators |
+| [WinDirStat](https://github.com/windirstat/windirstat) | The Vast | Block map (treemap) and file-type list |
+| [System Informer](https://github.com/winsiderss/systeminformer) | The End | Process tree, details pane, digital signature, suspend/resume, priority, end tree, Network tab |
+| [simplewall](https://github.com/henrypp/simplewall) | The Dark · The Web | IP blocklists (telemetry, Windows Update, extras) and per-program internet blocking, in Windows Firewall |
+| [Bulk Crap Uninstaller](https://github.com/BCUninstaller/Bulk-Crap-Uninstaller) | The Stranger | Uninstaller type detection (MSI, Inno Setup, NSIS) and silent bulk uninstall |
+
+## ⌨ Keyboard shortcuts
+
+`Ctrl+K` command palette · `Ctrl+1`…`Ctrl+0` and `Ctrl+Shift+1`…`6` open cards 01–16 · `F1` shortcut list · global `Ctrl+Alt+J` (show the app), `Ctrl+Alt+T/R/K/P/E` (torture, RAM, reap, restore point, The Eye). All can be changed or turned off under **Shortcuts → Keyboard**.
 
 ## ⚙ Features
 
@@ -110,6 +124,7 @@ node build.js          # outputs dist/Day of Judgement-win32-x64
 - Day of Judgement code: [MIT](LICENSE) © 2026 Matheus.
 - [WinUtil](https://github.com/ChrisTitusTech/winutil) — Chris Titus Tech, MIT.
 - [Win11Debloat](https://github.com/Raphire/Win11Debloat) — Raphire, MIT.
+- [BleachBit](https://github.com/bleachbit/bleachbit) cleaner definitions (GPL-3.0) · [simplewall](https://github.com/henrypp/simplewall) blocklists (GPL-3.0) · ideas from [WinDirStat](https://github.com/windirstat/windirstat), [System Informer](https://github.com/winsiderss/systeminformer) and [Bulk Crap Uninstaller](https://github.com/BCUninstaller/Bulk-Crap-Uninstaller).
 - Card art: **@lucilleinks**. Process tips from the **iGust** channel (@igustt).
 - Fonts: JetBrains Mono, VT323, Instrument Serif, Space Grotesk (SIL Open Font License).
 

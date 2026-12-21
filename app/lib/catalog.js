@@ -9,6 +9,7 @@ const TXT = require('./catalog-text.json');
 const sys = require('./system');
 const winutil = require('./winutil');
 const debloat = require('./debloat');
+const firewall = require('./firewall');
 
 // 0 seguro · 1 moderado · 2 arriscado · 3 perigoso
 // [carta, seção (pt — traduzida pela interface), perigo]
@@ -77,6 +78,33 @@ const PURGE_DANGER = { DisableStartAllApps: 1, HideDriveLetters: 1, RevertContex
 const build = () => { if (process.platform !== 'win32') return 26100; const p = String(os.release()).split('.'); return parseInt(p[2], 10) || 26100; };
 const tx = (uid, lang) => { const t = TXT[uid]; if (!t) return null; return t[lang] || t.en || t.pt; };
 
+
+// simplewall: listas de bloqueio por IP (regras no Firewall do Windows)
+const SW = {
+  spy: { danger: 1, n: {
+    pt: ['Bloquear servidores de telemetria (simplewall)', 'Regras de firewall com os {} endereços de espionagem da lista do simplewall. Corta a telemetria mesmo que algum ajuste volte sozinho.'],
+    en: ['Block telemetry servers (simplewall)', 'Firewall rules with the {} spying addresses from the simplewall list. Cuts telemetry even if a tweak gets reverted.'],
+    es: ['Bloquear servidores de telemetría (simplewall)', 'Reglas de firewall con las {} direcciones de espionaje de la lista de simplewall. Corta la telemetría aunque algún ajuste se revierta solo.'],
+    ja: ['テレメトリサーバーをブロック（simplewall）', 'simplewall のリストにある {} 件の収集用アドレスをファイアウォールで遮断します。設定が勝手に戻ってもテレメトリは止まったままです。'],
+    ru: ['Блокировать серверы телеметрии (simplewall)', 'Правила брандмауэра для {} адресов слежки из списка simplewall. Телеметрия отрезана, даже если какая-то настройка откатится сама.'],
+    ko: ['원격 분석 서버 차단 (simplewall)', 'simplewall 목록의 수집용 주소 {}개를 방화벽 규칙으로 막습니다. 설정이 저절로 되돌아가도 원격 분석은 막힌 상태로 유지됩니다.'] } },
+  update: { danger: 3, n: {
+    pt: ['Bloquear servidores do Windows Update (simplewall)', '{} endereços de atualização. O PC para de receber correções de segurança enquanto estiver ligado.'],
+    en: ['Block Windows Update servers (simplewall)', '{} update addresses. The PC stops getting security fixes while this is on.'],
+    es: ['Bloquear servidores de Windows Update (simplewall)', '{} direcciones de actualización. El PC deja de recibir parches de seguridad mientras esté activo.'],
+    ja: ['Windows Update サーバーをブロック（simplewall）', '{} 件の更新用アドレス。オンの間はセキュリティ修正を受け取れません。'],
+    ru: ['Блокировать серверы Windows Update (simplewall)', '{} адресов обновлений. Пока включено, ПК не получает исправления безопасности.'],
+    ko: ['Windows Update 서버 차단 (simplewall)', '업데이트 주소 {}개. 켜져 있는 동안 보안 업데이트를 받지 못합니다.'] } },
+  extra: { danger: 2, n: {
+    pt: ['Bloquear serviços extras da Microsoft (simplewall)', '{} endereços de anúncios, Bing, MSN, Skype e afins. Pode quebrar a Microsoft Store, o OneDrive e apps da Microsoft.'],
+    en: ['Block extra Microsoft services (simplewall)', '{} addresses for ads, Bing, MSN, Skype and similar. May break the Microsoft Store, OneDrive and Microsoft apps.'],
+    es: ['Bloquear servicios extra de Microsoft (simplewall)', '{} direcciones de anuncios, Bing, MSN, Skype y similares. Puede romper la Microsoft Store, OneDrive y apps de Microsoft.'],
+    ja: ['Microsoft の追加サービスをブロック（simplewall）', '広告、Bing、MSN、Skype などの {} 件のアドレス。Microsoft Store、OneDrive、Microsoft のアプリが動かなくなることがあります。'],
+    ru: ['Блокировать дополнительные службы Microsoft (simplewall)', '{} адресов рекламы, Bing, MSN, Skype и т. п. Может сломать Microsoft Store, OneDrive и приложения Microsoft.'],
+    ko: ['Microsoft 추가 서비스 차단 (simplewall)', '광고, Bing, MSN, Skype 등의 주소 {}개. Microsoft Store, OneDrive, Microsoft 앱이 작동하지 않을 수 있습니다.'] } },
+};
+const SW_SEC = 'Firewall (simplewall)';
+
 let cache = null, cacheLang = null;
 function all(lang = 'pt') {
   if (cache && cacheLang === lang) return cache;
@@ -115,6 +143,11 @@ function all(lang = 'pt') {
     items.push({ uid: 'g:' + g.id, src: 'debloat', id: g.id, card: 'purge', sec: PURGE_SEC[g.cat] || 'Outros', danger: g.id === 'StartAllAppsView' ? 1 : 0, kind: 'choice', canUndo: true, explorer: EXPLORER_CATS.has(g.cat),
       name: L.label || g.label, desc: L.tip || g.tip || '', options: opts.map(o => ({ id: o.id, label: (lang !== 'pt' && o.i18n && o.i18n[lang]) || o.label })) });
   }
+  const cnt = firewall.counts();
+  for (const k of firewall.KINDS) {
+    const t = SW[k].n[lang] || SW[k].n.en;
+    items.push({ uid: 'sw:' + k, src: 'simplewall', id: k, card: 'dark', sec: SW_SEC, danger: SW[k].danger, kind: 'toggle', canUndo: true, name: t[0], desc: t[1].replace('{}', String(cnt[k] || 0)) });
+  }
   cache = items; cacheLang = lang;
   return items;
 }
@@ -133,6 +166,7 @@ async function state(uids, lang) {
   if (nat.length) jobs.push(sys.tweaks(nat.map(i => i.id)).then(l => l.forEach(t => res['n:' + t.id] = !!t.on)).catch(() => {}));
   if (wus.length) jobs.push((Date.now() - wuAt < 4000 && wuCache ? Promise.resolve(wuCache) : winutil.tweakState().then(s => { wuCache = s; wuAt = Date.now(); return s; }))
     .then(s => wus.forEach(i => res[i.uid] = s[i.id] ?? null)).catch(() => {}));
+  if (items.some(i => i.src === 'simplewall')) jobs.push(firewall.status().then(st => items.filter(i => i.src === 'simplewall').forEach(i => res[i.uid] = !!(st && st.lists && st.lists[i.id]))).catch(() => {}));
   if (dbs.length) jobs.push((Date.now() - dbAt < 4000 && dbCache ? Promise.resolve(dbCache) : debloat.state(build()).then(s => { dbCache = s; dbAt = Date.now(); return s; }))
     .then(s => dbs.forEach(i => { if (i.kind === 'choice') { const o = i.options.find(o => s[o.id]); res[i.uid] = o ? o.id : null; } else res[i.uid] = !!s[i.id]; })).catch(() => {}));
   await Promise.all(jobs);
@@ -145,6 +179,7 @@ async function apply(uid, on, onData = () => {}) {
   wuAt = 0; dbAt = 0;
   if (i.src === 'native') { await sys.tweakSet(i.id, !!on); return { code: 0, reboot: i.reboot }; }
   if (i.src === 'winutil') { const r = await winutil.tweakApply(i.id, !on, onData); return { code: r.code, reboot: i.reboot }; }
+  if (i.src === 'simplewall') { await firewall.blocklist(i.id, !!on); return { code: 0 }; }
   if (i.kind === 'choice') { await debloat.apply(on); return { code: 0, explorer: i.explorer }; }
   await (on ? debloat.apply(i.id) : debloat.undo(i.id));
   return { code: 0, reboot: i.reboot, explorer: i.explorer };

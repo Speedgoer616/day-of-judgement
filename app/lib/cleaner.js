@@ -2,7 +2,7 @@
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
-const { within, isExcluded, SYS } = require('./safety');
+const { within, isExcluded, SYS, classify } = require('./safety');
 
 const E = process.env;
 const LOCAL = E.LOCALAPPDATA || '';
@@ -69,6 +69,46 @@ const CATEGORIES = [
     targets: ['Cache', 'CachedData', 'Code Cache', 'GPUCache', 'logs'].map(s => ({ path: path.join(ROAM, 'Code', s), mode: 'contents' })) },
 ];
 
+
+// ---------- Programas (definições CleanerML do BleachBit, GPL-3.0-or-later) ----------
+// Só ações de apagar arquivos em caminhos do Windows. Raízes protegidas (Windows, Arquivos de Programas,
+// ProgramData\Microsoft...) são puladas pelas mesmas regras da carta The Vast.
+let BB = null;
+function bbData() { if (!BB) { try { BB = require('./bleachbit-data.json'); } catch { BB = { cleaners: [] }; } } return BB; }
+const envFix = p => p.replace(/%([^%]+)%/g, (m, v) => { const k = Object.keys(E).find(x => x.toLowerCase() === v.toLowerCase()); return k ? E[k] : m; });
+function bbExpand(p, vars) {
+  let outs = [p];
+  for (const v of (p.match(/\$\$(\w+)\$\$/g) || []).map(x => x.slice(2, -2))) {
+    const vals = (vars && vars[v]) || [];
+    outs = outs.flatMap(o => vals.map(val => o.split('$$' + v + '$$').join(val)));
+  }
+  return outs.map(envFix).filter(x => !/%[^%]+%|\$\$/.test(x)).map(x => x.replace(/\\+$/, ''));
+}
+function pyRe(r) { try { let f = ''; r = r.replace(/^\(\?i\)/, () => { f = 'i'; return ''; }); return new RegExp(r, f); } catch { return null; } }
+function bleachbitCategories(lang = 'pt') {
+  const L = o => (o && (o[lang] || o.en)) || '';
+  const out = [];
+  for (const c of bbData().cleaners) {
+    for (const o of c.opts) {
+      const targets = [];
+      for (const a of o.acts) {
+        if (a.t === 'd') continue;
+        const re = a.re ? pyRe(a.re) : null, nre = a.nre ? pyRe(a.nre) : null;
+        const filter = re || nre ? { test: n => (!re || re.test(n)) && (!nre || !nre.test(n)) } : null;
+        for (const p of bbExpand(a.p, c.vars)) {
+          if (classify(p).level === 'blocked' && !/\*/.test(p)) continue;
+          if (a.s === 'file' || a.s === 'glob') targets.push({ path: p, mode: 'file', filter });
+          else targets.push({ path: p, mode: 'contents', filter, prune: a.s !== 'walk.files' });
+        }
+      }
+      if (!targets.length) continue;
+      out.push({ id: 'bb:' + c.id + ':' + o.id, group: 'Programas (BleachBit)', name: L(c.label) + ' — ' + L(o.label), desc: L(o.desc), warn: o.warn ? L(o.warn) : '',
+        def: false, hideEmpty: true, bb: true, running: c.running || [], noPrune: !targets.some(t => t.prune), targets });
+    }
+  }
+  return out;
+}
+
 // Expande padrões com * em segmentos
 async function expand(pattern) {
   const parts = pattern.split(/[\\/]+/);
@@ -78,7 +118,7 @@ async function expand(pattern) {
     const next = [];
     for (const b of bases) {
       if (seg.includes('*')) {
-        const re = new RegExp('^' + seg.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$', 'i');
+        const re = new RegExp('^' + seg.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
         let items = [];
         try { items = await fsp.readdir(b, { withFileTypes: true }); } catch {}
         for (const it of items) if (re.test(it.name) && !it.isSymbolicLink()) next.push(path.join(b, it.name));
@@ -111,8 +151,9 @@ async function walk(dir, out, filter, cap = 400000) {
 
 let lastScan = {}; // id -> { files, roots }
 
-async function scan(settings, onProgress, extra = []) {
+async function scan(settings, onProgress, extra = [], procNames = []) {
   const res = [];
+  const procs = new Set(procNames.map(x => String(x).toLowerCase()));
   const minAge = (settings.minAgeHours ?? 24) * 3600e3;
   const now = Date.now();
   for (const c of [...CATEGORIES, ...extra]) {
@@ -122,14 +163,17 @@ async function scan(settings, onProgress, extra = []) {
       const matches = await expand(t.path);
       for (const m of matches) {
         let st; try { st = await fsp.lstat(m); } catch { continue; }
+        if (c.bb && classify(m).level === 'blocked') continue;
         if (t.mode === 'contents' && st.isDirectory()) { roots.push(m); await walk(m, files, t.filter); }
-        else if (t.mode === 'file' && st.isFile()) { roots.push(path.dirname(m)); files.push({ p: m, size: st.size, mtime: st.mtimeMs }); }
+        else if (t.mode === 'file' && st.isFile() && (!t.filter || t.filter.test(path.basename(m)))) { roots.push(path.dirname(m)); files.push({ p: m, size: st.size, mtime: st.mtimeMs }); }
       }
     }
     const ageLimit = c.ageDays ? c.ageDays * 864e5 : (c.age ? minAge : 0);
     const kept = files.filter(f => !isExcluded(f.p) && (!ageLimit || now - f.mtime > ageLimit));
-    lastScan[c.id] = { files: kept, roots, noPrune: !!c.noPrune };
-    res.push({ id: c.id, group: c.group, name: c.name, desc: c.desc, def: c.def, count: kept.length, size: kept.reduce((a, f) => a + f.size, 0), roots });
+    if (c.hideEmpty && !kept.length) continue;
+    lastScan[c.id] = { files: kept, roots: [...new Set(roots)], noPrune: !!c.noPrune };
+    const running = (c.running || []).filter(x => procs.has(x.toLowerCase()));
+    res.push({ id: c.id, group: c.group, name: c.name, desc: c.desc, warn: c.warn || '', bb: !!c.bb, running, def: c.def, count: kept.length, size: kept.reduce((a, f) => a + f.size, 0), roots: [...new Set(roots)] });
   }
   return res;
 }
@@ -174,4 +218,4 @@ async function pruneEmpty(dir, isRoot) {
   if (!isRoot) { try { await fsp.rmdir(dir); } catch {} }
 }
 
-module.exports = { scan, list, clean, CATEGORIES, walk };
+module.exports = { scan, list, clean, CATEGORIES, walk, bleachbitCategories };

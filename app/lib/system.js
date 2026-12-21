@@ -93,7 +93,7 @@ New-ItemProperty -Path $p -Name $e.name -Value $b -PropertyType Binary -Force | 
 // ---------- Programas instalados ----------
 async function apps() {
   return arr(await psJson(`$paths='HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'
-@(Get-ItemProperty $paths -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -and $_.SystemComponent -ne 1 -and -not $_.ParentKeyName -and ($_.UninstallString -or $_.QuietUninstallString) } | ForEach-Object { [pscustomobject]@{name=[string]$_.DisplayName;pub=[string]$_.Publisher;ver=[string]$_.DisplayVersion;size=[double]$_.EstimatedSize*1024;date=[string]$_.InstallDate;un=[string]$_.UninstallString;loc=[string]$_.InstallLocation} } | Sort-Object name -Unique) | ConvertTo-Json -Compress`, { label: 'listando estranhos (programas instalados)' }));
+@(Get-ItemProperty $paths -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -and $_.SystemComponent -ne 1 -and -not $_.ParentKeyName -and ($_.UninstallString -or $_.QuietUninstallString) } | ForEach-Object { [pscustomobject]@{name=[string]$_.DisplayName;pub=[string]$_.Publisher;ver=[string]$_.DisplayVersion;size=[double]$_.EstimatedSize*1024;date=[string]$_.InstallDate;un=[string]$_.UninstallString;quiet=[string]$_.QuietUninstallString;loc=[string]$_.InstallLocation;msi=($_.WindowsInstaller -eq 1);guid=[string]$_.PSChildName;key=[string]$_.PSPath} } | Sort-Object name -Unique) | ConvertTo-Json -Compress`, { label: 'listando estranhos (programas instalados)' }));
 }
 async function storeApps() {
   return arr(await psJson(`@(Get-AppxPackage -PackageTypeFilter Main | Where-Object { $_.SignatureKind -eq 'Store' -and -not $_.IsFramework -and -not $_.NonRemovable } | ForEach-Object { [pscustomobject]@{id=$_.PackageFullName;name=$_.Name;ver=[string]$_.Version;loc=[string]$_.InstallLocation} }) | ConvertTo-Json -Compress`, { label: 'listando apps da Store' }));
@@ -265,17 +265,10 @@ async function taskSet(p, name, enabled) {
   return ps(`$a=${inject({ p, name, enabled })}; if($a.enabled){ Enable-ScheduledTask -TaskPath $a.p -TaskName $a.name -ErrorAction Stop | Out-Null } else { Disable-ScheduledTask -TaskPath $a.p -TaskName $a.name -ErrorAction Stop | Out-Null }; 'ok'`, { label: `${enabled ? 'liberando' : 'aprisionando'} tarefa ${name}` });
 }
 
-// ---------- winget (aliados open source) ----------
-async function wingetInstall(id, onData) {
-  onData(`\n$ winget install --id ${id} -e\n`);
-  const code = await stream(`winget install --id ${id} -e --accept-package-agreements --accept-source-agreements --disable-interactivity`, onData, { label: 'instalando ' + id });
-  return { code };
-}
-
 function cpuSample() {
   const c = os.cpus();
   return c.reduce((acc, x) => { const t = x.times; acc.idle += t.idle; acc.total += t.user + t.nice + t.sys + t.idle + t.irq; return acc; }, { idle: 0, total: 0 });
 }
 
 module.exports = { isAdmin, info, disks, memStatus, memClean, processes, kill, startupList, startupSet, apps, storeApps, removeStoreApp, uninstall,
-  services, serviceSet, tweaks, tweakSet, tasks, taskSet, wingetInstall, powerPlans, powerSet, recycleList, recycleEmpty, recycleAction, restorePoint, action, ACTIONS, cpuSample };
+  services, serviceSet, tweaks, tweakSet, tasks, taskSet, powerPlans, powerSet, recycleList, recycleEmpty, recycleAction, restorePoint, action, ACTIONS, cpuSample };

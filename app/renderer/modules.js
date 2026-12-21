@@ -66,9 +66,9 @@ MODULES.extinction = (ctx) => {
   };
   const draw = () => {
     const groups = [...new Set(cats.map(c => c.group))];
-    ctx.body.innerHTML = groups.map(g => `<div class="group-title">${esc(g)}</div>` + cats.filter(c => c.group === g).map(c => `
+    ctx.body.innerHTML = groups.map(g => `<div class="group-title">${esc(g)}</div>${g === 'Programas (BleachBit)' ? '<p class="tiny dim" style="margin:-4px 0 8px">Definições de limpeza do BleachBit (open source) para os programas encontrados neste PC. Nada aqui vem marcado: escolha o que quiser.</p>' : ''}` + cats.filter(c => c.group === g).map(c => `
       <div class="cat ${c.count ? '' : 'empty'}"><input type="checkbox" class="ck" data-id="${c.id}" ${sel.has(c.id) ? 'checked' : ''} ${c.count ? '' : 'disabled'}>
-        <div><h4>${esc(c.name)} ${c.def ? '' : '<span class="chip">opcional</span>'}</h4><p>${esc(c.desc)}</p></div>
+        <div><h4><span ${c.bb ? 'data-noi18n' : ''}>${esc(c.name)}</span> ${c.def ? '' : '<span class="chip">opcional</span>'}${c.warn ? ' <span class="chip d2">cuidado</span>' : ''}${c.running && c.running.length ? ' <span class="chip d1">aberto agora</span>' : ''}</h4><p ${c.bb ? 'data-noi18n' : ''}>${esc(c.desc)}</p>${c.warn ? `<p class="tiny" style="color:var(--warn,#c60)" data-noi18n>! ${esc(c.warn)}</p>` : ''}${c.running && c.running.length ? `<p class="tiny dim">feche ${esc(c.running.join(', '))} antes para limpar tudo</p>` : ''}</div>
         <div><div class="sz">${fmtBytes(c.size)}</div><div class="ct">${fmtNum(c.count)} arquivos</div></div>
         <div style="text-align:right">${c.count ? `<button class="btn sm ghost" data-view="${c.id}">Ver arquivos</button>` : '<span class="mono tiny dim">limpo</span>'}</div></div>`).join('')).join('');
     $$('.ck', ctx.body).forEach(k => k.onchange = () => { k.checked ? sel.add(k.dataset.id) : sel.delete(k.dataset.id); foot(); });
@@ -109,6 +109,51 @@ MODULES.extinction = (ctx) => {
   return () => offP();
 };
 
+// ---------- treemap (squarified) ----------
+const TM_COLORS = ['#e0283a', '#2f6bff', '#f5a524', '#19a974', '#9b51e0', '#00b8d9', '#ff6b9a', '#8aa000', '#ff7a1a', '#5c6ac4', '#c0392b', '#16a085'];
+function tmColor(i) { return TM_COLORS[i % TM_COLORS.length]; }
+function squarify(items, x, y, w, h) {
+  const out = []; const total = items.reduce((a, i) => a + i.size, 0); if (!total || w <= 0 || h <= 0) return out;
+  let list = items.map(i => ({ ...i, a: i.size / total * w * h })), rect = { x, y, w, h };
+  const worst = (row, side) => { const s = row.reduce((a, r) => a + r.a, 0); const mx = Math.max(...row.map(r => r.a)), mn = Math.min(...row.map(r => r.a)); return Math.max(side * side * mx / (s * s), (s * s) / (side * side * mn)); };
+  while (list.length) {
+    const side = Math.min(rect.w, rect.h); let row = [list[0]], i = 1;
+    while (i < list.length && worst([...row, list[i]], side) <= worst(row, side)) { row.push(list[i]); i++; }
+    const s = row.reduce((a, r) => a + r.a, 0);
+    if (rect.w >= rect.h) { const cw = s / rect.h; let cy = rect.y; for (const r of row) { const ch = r.a / cw; out.push({ ...r, x: rect.x, y: cy, w: cw, h: ch }); cy += ch; } rect = { x: rect.x + cw, y: rect.y, w: rect.w - cw, h: rect.h }; }
+    else { const ch = s / rect.w; let cx = rect.x; for (const r of row) { const cw = r.a / ch; out.push({ ...r, x: cx, y: rect.y, w: cw, h: ch }); cx += cw; } rect = { x: rect.x, y: rect.y + ch, w: rect.w, h: rect.h - ch }; }
+    list = list.slice(i);
+  }
+  return out;
+}
+function treemapDraw(cv, tree, tip, onPick, onUp) {
+  const wrap = cv.parentElement, W = wrap.clientWidth, H = Math.max(260, wrap.clientHeight || 420), dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  const boxes = [];
+  const lv1 = squarify(tree.kids.filter(k => k.size > 0), 0, 0, W, H);
+  lv1.forEach((b, i) => {
+    const col = tmColor(i);
+    boxes.push({ ...b, depth: 1, col });
+    const kids = (b.kids || []).filter(k => k.size > 0);
+    const pad = b.w > 40 && b.h > 34 ? 3 : 0, head = b.w > 60 && b.h > 40 ? 14 : 0;
+    if (kids.length && pad) squarify(kids, b.x + pad, b.y + pad + head, b.w - pad * 2, b.h - pad * 2 - head).forEach(k => boxes.push({ ...k, depth: 2, col }));
+  });
+  for (const b of boxes) {
+    g.fillStyle = b.col; g.globalAlpha = b.depth === 1 ? 0.35 : (b.files ? 0.55 : 0.85);
+    g.fillRect(b.x, b.y, b.w, b.h); g.globalAlpha = 1; g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 1; g.strokeRect(b.x + .5, b.y + .5, b.w - 1, b.h - 1);
+    if ((b.depth === 1 && b.w > 60 && b.h > 18) || (b.depth === 2 && b.w > 70 && b.h > 26)) {
+      g.fillStyle = '#fff'; g.font = (b.depth === 1 ? 'bold 12px' : '11px') + ' "JetBrains Mono", monospace';
+      const label = (b.files ? tr(b.name) : b.name) + '  ' + fmtBytes(b.size); g.save(); g.beginPath(); g.rect(b.x, b.y, b.w, b.h); g.clip(); g.fillText(label, b.x + 5, b.y + 12); g.restore();
+    }
+  }
+  const hit = (e) => { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = null; for (const b of boxes) if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) best = b; return best; };
+  cv.onmousemove = (e) => { const b = hit(e); if (!b) { tip.classList.add('hidden'); return; } tip.classList.remove('hidden'); tip.innerHTML = `<b data-noi18n>${esc(b.files ? tr(b.name) : b.name)}</b><br>${fmtBytes(b.size)}${b.files ? '' : '<br><span class="dim">clique para entrar</span>'}`; const r = cv.getBoundingClientRect(); tip.style.left = Math.min(e.clientX - r.left + 14, W - 220) + 'px'; tip.style.top = (e.clientY - r.top + 14) + 'px'; };
+  cv.onmouseleave = () => tip.classList.add('hidden');
+  cv.onclick = (e) => { const b = hit(e); if (!b) return; const top = b.depth === 2 && !b.files ? b : (lv1.find(x => b.x >= x.x && b.x < x.x + x.w && b.y >= x.y && b.y < x.y + x.h) || b); onPick(top.files ? b : top); };
+  cv.oncontextmenu = (e) => { e.preventDefault(); onUp(); };
+}
+
 // ============ 02 THE VAST ============
 MODULES.vast = (ctx) => {
   let cur = null, data = null, tab = 'dirs', sel = new Map(), focus = null;
@@ -137,11 +182,12 @@ MODULES.vast = (ctx) => {
   };
   const crumbs = (p) => { const parts = p.split('\\').filter(Boolean); let acc = ''; return parts.map((x, i) => { acc += (i ? '\\' : '') + x + (i === 0 ? '\\' : ''); return `<span data-nav="${esc(acc.replace(/\\\\$/, '\\'))}">${esc(x)}</span>`; }).join('<i class="dim">\\</i>'); };
   const draw = async () => {
+    if (tab === 'map' || tab === 'ext') return drawExtra();
     const items = tab === 'dirs' ? data.items : await api('disk:top');
     const max = Math.max(1, ...items.map(i => i.size || 0));
     ctx.body.innerHTML = `<div class="split" style="margin:-18px -24px;height:calc(100% + 36px)"><div style="padding:18px 24px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
-        <div class="tabs"><button data-tab="dirs" class="${tab === 'dirs' ? 'on' : ''}">Pastas</button><button data-tab="top" class="${tab === 'top' ? 'on' : ''}">Maiores arquivos</button></div>
+        <div class="tabs"><button data-tab="dirs" class="${tab === 'dirs' ? 'on' : ''}">Pastas</button><button data-tab="map" class="${tab === 'map' ? 'on' : ''}">Mapa</button><button data-tab="ext" class="${tab === 'ext' ? 'on' : ''}">Tipos de arquivo</button><button data-tab="top" class="${tab === 'top' ? 'on' : ''}">Maiores arquivos</button></div>
         <span class="mono small">${tab === 'dirs' ? `total: <b class="ink">${fmtBytes(data.size)}</b>` : 'arquivos acima de 50 MB'}</span></div>
       ${tab === 'dirs' ? `<div class="crumbs">${data.parent ? `<span data-nav="${esc(data.parent)}">↑ subir</span>` : ''}${crumbs(cur)}</div>` : ''}
       <div class="list"><div class="row head" style="grid-template-columns:18px 1fr 140px 90px 70px"><span></span><span>nome</span><span>proporção</span><span class="r">tamanho</span><span class="r">status</span></div>
@@ -162,6 +208,28 @@ MODULES.vast = (ctx) => {
       r.onclick = () => { focus = it.p; $$('.row.sel', ctx.body).forEach(x => x.classList.remove('sel')); r.classList.add('sel'); renderPeek($('#v-pv'), it.p); };
       r.ondblclick = () => { if (it.dir && tab === 'dirs') nav(it.p); };
     });
+    foot();
+  };
+  // Mapa em árvore e tipos de arquivo (ideia do WinDirStat)
+  const drawExtra = async () => {
+    const tabsHtml = `<div class="tabs"><button data-tab="dirs">Pastas</button><button data-tab="map" class="${tab === 'map' ? 'on' : ''}">Mapa</button><button data-tab="ext" class="${tab === 'ext' ? 'on' : ''}">Tipos de arquivo</button><button data-tab="top">Maiores arquivos</button></div>`;
+    if (tab === 'ext') {
+      const e = await api('disk:ext');
+      const max = Math.max(1, ...e.items.map(i => i.size));
+      ctx.body.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">${tabsHtml}<span class="mono small">${fmtNum(e.count || 0)} tipos · <b class="ink">${fmtBytes(e.total)}</b></span></div>
+        <p class="small" style="margin-bottom:10px">Quanto cada tipo de arquivo ocupa na varredura inteira — como a lista de extensões do WinDirStat.</p>
+        <div class="list"><div class="row head" style="grid-template-columns:140px 1fr 90px 90px 60px"><span>tipo</span><span>proporção</span><span class="r">arquivos</span><span class="r">tamanho</span><span class="r">%</span></div>
+        ${e.items.map((x, i) => `<div class="row" style="grid-template-columns:140px 1fr 90px 90px 60px"><span class="nm"><i class="tm-dot" style="background:${tmColor(i)}"></i><b ${x.ext.startsWith('(') ? '' : 'data-noi18n'}>${esc(x.ext)}</b></span><div class="bar"><i style="width:${(x.size / max * 100).toFixed(1)}%"></i></div><span class="r tiny">${fmtNum(x.count)}</span><span class="sz">${fmtBytes(x.size)}</span><span class="r tiny">${(x.size / Math.max(1, e.total) * 100).toFixed(1)}</span></div>`).join('')}</div>`;
+    } else {
+      const t = await api('disk:treemap', cur);
+      ctx.body.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px">${tabsHtml}<span class="mono small">total: <b class="ink">${fmtBytes(data.size)}</b></span></div>
+        <div class="crumbs">${data.parent ? `<span data-nav="${esc(data.parent)}">↑ subir</span>` : ''}${crumbs(cur)}</div>
+        <div class="tm-wrap"><canvas id="v-tm"></canvas><div class="tm-tip hidden" id="v-tip"></div></div>
+        <p class="tiny dim" style="margin-top:6px">cada bloco é proporcional ao tamanho · clique numa pasta para entrar · botão direito sobe um nível</p>`;
+      if (t) treemapDraw($('#v-tm'), t, $('#v-tip'), (n) => { if (!n.files && n.p && n.p !== cur) { tab = 'map'; nav(n.p); } }, () => { if (data.parent) nav(data.parent); });
+    }
+    $$('[data-tab]', ctx.body).forEach(b => b.onclick = () => { tab = b.dataset.tab; draw(); });
+    $$('[data-nav]', ctx.body).forEach(b => b.onclick = () => nav(b.dataset.nav));
     foot();
   };
   const foot = () => {
@@ -287,7 +355,7 @@ MODULES.hunt = (ctx) => {
 
 // ============ CATÁLOGO ÚNICO DE AJUSTES (nativo + WinUtil + Win11Debloat) ============
 const DANGER = [['seguro', 'd0', 'Não quebra nada e é fácil de desfazer.'], ['moderado', 'd1', 'Muda um comportamento que alguém pode usar. Reversível.'], ['arriscado', 'd2', 'Pode afetar recursos, jogos ou rede, ou exige reiniciar. Leia antes.'], ['perigoso', 'd3', 'Difícil de desfazer ou remove componentes. Só se tiver certeza.']];
-const SRC = { native: 'DoJ', winutil: 'WinUtil', debloat: 'Win11Debloat' };
+const SRC = { native: 'DoJ', winutil: 'WinUtil', debloat: 'Win11Debloat', simplewall: 'simplewall' };
 const dangerChip = d => `<span class="chip ${DANGER[d][1]}" title="${esc(DANGER[d][2])}">${DANGER[d][0]}</span>`;
 const dangerLegend = () => `<div class="dlegend">${DANGER.map((x, i) => `<span>${dangerChip(i)} <span class="tiny dim">${esc(x[2])}</span></span>`).join('')}</div>`;
 let needExplorer = false;
@@ -382,21 +450,78 @@ MODULES.flesh = (ctx) => {
 // ============ 06 THE END ============
 function procView(ctx) {
   const PROT = new Set(['system', 'idle', 'registry', 'smss', 'csrss', 'wininit', 'winlogon', 'services', 'lsass', 'svchost', 'dwm', 'fontdrvhost', 'memory compression', 'memcompression', 'sihost', 'ctfmon', 'securityhealthservice', 'msmpeng', 'lsaiso', 'secure system', 'wudfhost', 'spoolsv', 'searchindexer', 'day of judgement', 'conhost', 'audiodg', 'nissrv', 'startmenuexperiencehost', 'shellexperiencehost', 'textinputhost', 'explorer']);
-  let procs = [], sel = new Set(), sort = { k: 'mem', d: -1 }, q = '', auto = false, timer = null;
+  let procs = [], sel = new Set(), sort = { k: 'mem', d: -1 }, q = '', auto = false, timer = null, treeMode = false, parents = new Map(), focus = null;
   const threads = STATE.info?.threads || navigator.hardwareConcurrency || 4;
-  ctx.sub.innerHTML = `<input class="field searchbox" placeholder="buscar processo..." id="e-q"><button class="btn ghost" id="e-ref">Atualizar</button><span class="small">auto</span><div class="toggle" id="e-auto"></div>`;
-  const load = async () => { try { procs = await api('proc:list'); draw(); } catch (e) { toast(e.message, true); } };
+  ctx.sub.innerHTML = `<input class="field searchbox" placeholder="buscar processo..." id="e-q"><button class="btn ghost" id="e-tree">Árvore</button><button class="btn ghost" id="e-ref">Atualizar</button><span class="small">auto</span><div class="toggle" id="e-auto"></div>`;
+  const load = async () => {
+    try { const [l, t] = await Promise.all([api('proc:list'), treeMode ? api('procx:tree').catch(() => []) : Promise.resolve(null)]); procs = l; if (t) parents = new Map(t.map(x => [x.pid, x.ppid])); draw(); }
+    catch (e) { toast(e.message, true); }
+  };
+  const ordered = (list) => {
+    if (!treeMode || q) return sorter(list, sort.k, sort.d).map(p => ({ p, depth: 0 }));
+    const by = new Map(list.map(p => [p.pid, p])), kids = new Map();
+    for (const p of list) { const pp = parents.get(p.pid); const k = by.has(pp) && pp !== p.pid ? pp : 0; if (!kids.has(k)) kids.set(k, []); kids.get(k).push(p); }
+    const out = [], seen = new Set();
+    const walk = (pid, d) => { for (const c of sorter(kids.get(pid) || [], sort.k, sort.d)) { if (seen.has(c.pid)) continue; seen.add(c.pid); out.push({ p: c, depth: d }); walk(c.pid, d + 1); } };
+    walk(0, 0); for (const p of list) if (!seen.has(p.pid)) out.push({ p, depth: 0 });
+    return out;
+  };
   const draw = () => {
-    let list = procs.filter(p => !q || (p.name + ' ' + (p.desc || '') + ' ' + (p.title || '')).toLowerCase().includes(q));
-    list = sorter(list, sort.k, sort.d);
+    const list = procs.filter(p => !q || (p.name + ' ' + (p.desc || '') + ' ' + (p.title || '') + ' ' + p.pid).toLowerCase().includes(q));
     const tot = procs.reduce((a, p) => a + p.mem, 0);
-    ctx.body.innerHTML = `<p class="small" style="margin-bottom:10px">${procs.length} processos · ${fmtBytes(tot)} em working sets. Processos críticos do Windows e o próprio app ficam protegidos (cadeado).</p>
+    const rows = ordered(list).slice(0, 500);
+    ctx.body.innerHTML = `<div class="split" style="margin:-18px -24px;height:calc(100% + 36px)"><div style="padding:18px 24px;overflow:auto">
+      <p class="small" style="margin-bottom:10px">${procs.length} processos · ${fmtBytes(tot)} em working sets. Clique num processo para ver os detalhes (como no System Informer). Processos críticos do Windows e o próprio app ficam protegidos (cadeado).</p>
       <div class="list"><div class="row head" style="grid-template-columns:18px 1fr 70px 70px 90px"><span></span><span data-sort="name">processo</span><span class="r" data-sort="pid">pid</span><span class="r" data-sort="cpu">cpu</span><span class="r" data-sort="mem">memória</span></div>
-      ${list.slice(0, 400).map(p => { const prot = PROT.has(p.name.toLowerCase()); return `<div class="row" style="grid-template-columns:18px 1fr 70px 70px 90px"><input type="checkbox" class="ck" data-pid="${p.pid}" ${sel.has(p.pid) ? 'checked' : ''} ${prot ? 'disabled' : ''}>
-        <span class="nm">${prot ? '🔒 ' : ''}<b>${esc(p.name)}</b> <span class="tiny dim">${esc(p.desc || p.title || '')}</span></span><span class="r tiny">${p.pid}</span><span class="r">${(p.cpu / threads).toFixed(1)}%</span><span class="sz">${fmtBytes(p.mem)}</span></div>`; }).join('')}</div>`;
+      ${rows.map(({ p, depth }) => { const prot = PROT.has(p.name.toLowerCase()); return `<div class="row click ${focus === p.pid ? 'sel' : ''}" data-row="${p.pid}" style="grid-template-columns:18px 1fr 70px 70px 90px"><input type="checkbox" class="ck" data-pid="${p.pid}" ${sel.has(p.pid) ? 'checked' : ''} ${prot ? 'disabled' : ''}>
+        <span class="nm" style="padding-left:${depth * 14}px">${depth ? '<span class="dim">└ </span>' : ''}${prot ? '🔒 ' : ''}<b data-noi18n>${esc(p.name)}</b> <span class="tiny dim" data-noi18n>${esc(p.desc || p.title || '')}</span></span><span class="r tiny">${p.pid}</span><span class="r">${(p.cpu / threads).toFixed(1)}%</span><span class="sz">${fmtBytes(p.mem)}</span></div>`; }).join('')}</div>
+      </div><div class="pv" id="e-pv"><div class="empty-state" style="padding:30px 0"><div class="big" style="font-size:34px">Detalhes</div>selecione um processo</div></div></div>`;
     $$('[data-sort]', ctx.body).forEach(s => s.onclick = () => { sort = { k: s.dataset.sort, d: sort.k === s.dataset.sort ? -sort.d : -1 }; draw(); });
-    $$('.ck[data-pid]', ctx.body).forEach(k => k.onchange = () => { const id = +k.dataset.pid; k.checked ? sel.add(id) : sel.delete(id); foot(); });
+    $$('.ck[data-pid]', ctx.body).forEach(k => { k.onclick = e => e.stopPropagation(); k.onchange = () => { const id = +k.dataset.pid; k.checked ? sel.add(id) : sel.delete(id); foot(); }; });
+    $$('[data-row]', ctx.body).forEach(r => r.onclick = () => { focus = +r.dataset.row; $$('.row.sel', ctx.body).forEach(x => x.classList.remove('sel')); r.classList.add('sel'); details(focus); });
+    if (focus) details(focus);
     foot();
+  };
+  const SIG = { Valid: ['on', 'assinado'], NotSigned: ['d2', 'sem assinatura'], HashMismatch: ['d3', 'assinatura adulterada'], NotTrusted: ['d2', 'assinatura não confiável'], UnknownError: ['d2', 'assinatura inválida'] };
+  const PRIO = [['Idle', 'Ociosa'], ['BelowNormal', 'Abaixo do normal'], ['Normal', 'Normal'], ['AboveNormal', 'Acima do normal'], ['High', 'Alta']];
+  const details = async (pid) => {
+    const pv = $('#e-pv'); if (!pv) return;
+    pv.innerHTML = '<div class="mono small dim">lendo...</div>';
+    let d; try { d = await api('procx:details', pid); } catch (e) { pv.innerHTML = `<div class="out">${esc(e.message)}</div>`; return; }
+    if (focus !== pid || !$('#e-pv')) return;
+    if (!d || d.gone) { pv.innerHTML = '<div class="why warn">O processo já terminou.</div>'; return; }
+    const prot = PROT.has(String(d.name || '').replace(/\.exe$/i, '').toLowerCase());
+    const sg = d.sig ? (SIG[d.sig.status] || SIG.UnknownError) : null;
+    const tcp = d.tcp || [];
+    pv.innerHTML = `<div class="mono tiny ink">PROCESSO // ${pid}</div><h4 data-noi18n>${esc(d.name)}</h4>
+      ${d.ver && (d.ver.desc || d.ver.company) ? `<div class="small" data-noi18n>${esc(d.ver.desc || '')}${d.ver.company ? ' · ' + esc(d.ver.company) : ''}${d.ver.version ? ' · v' + esc(d.ver.version) : ''}</div>` : ''}
+      <div style="margin:8px 0">${sg ? `<span class="chip ${sg[0]}">${sg[1]}</span> ${d.sig.signer ? `<span class="tiny" data-noi18n>${esc(d.sig.signer)}</span>` : ''}` : '<span class="chip">sem arquivo</span>'} ${d.suspended ? '<span class="chip d2">suspenso</span>' : ''} ${prot ? '<span class="chip">protegido</span>' : ''}</div>
+      <div class="kv">caminho: <b data-noi18n>${esc(d.path || '—')}</b><br>linha de comando: <b data-noi18n>${esc(d.cmd || '—')}</b><br>usuário: <b data-noi18n>${esc(d.owner || '—')}</b><br>
+      pai: ${d.parent ? `<span class="link" data-goto="${d.parent.pid}" data-noi18n>${esc(d.parent.name)} (${d.parent.pid})</span>` : '<b>—</b>'}<br>
+      iniciado: <b>${d.start ? fmtDate(Date.parse(d.start)) : '—'}</b> · tempo de CPU: <b>${d.cpuSec != null ? d.cpuSec.toFixed(1) + ' s' : '—'}</b><br>
+      threads: <b>${d.threads}</b> · handles: <b>${fmtNum(d.handles)}</b> · memória: <b>${fmtBytes(d.mem)}</b> · privada: <b>${fmtBytes(d.priv)}</b><br>
+      prioridade: <b>${esc((PRIO.find(x => x[0] === d.priority) || [0, d.priority || '—'])[1])}</b></div>
+      ${(d.children || []).length ? `<div class="group-title">Filhos</div><div class="tiny">${d.children.map(c => `<span class="link" data-goto="${c.pid}" data-noi18n>${esc(c.name)} (${c.pid})</span>`).join(' · ')}</div>` : ''}
+      ${(d.services || []).length ? `<div class="group-title">Serviços dentro dele</div><div class="tiny" data-noi18n>${d.services.map(x => esc(x.display || x.name)).join(' · ')}</div>` : ''}
+      <div class="group-title">Rede</div><div class="tiny">${tcp.length} conexões TCP · ${d.udp || 0} portas UDP</div>
+      ${tcp.length ? `<div class="list" style="max-height:160px;overflow:auto;margin-top:6px">${tcp.slice(0, 60).map(c => `<div class="row" style="grid-template-columns:1fr 1fr 80px"><span class="tiny" data-noi18n>${esc(c.local)}</span><span class="tiny" data-noi18n>${esc(c.remote)}</span><span class="tiny dim" data-noi18n>${esc(c.state)}</span></div>`).join('')}</div>` : ''}
+      <div class="group-title">Ações</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn sm dark" data-x="kill" ${prot ? 'disabled' : ''}>Finalizar</button><button class="btn sm dark" data-x="tree" ${prot ? 'disabled' : ''}>Finalizar árvore</button>
+        <button class="btn sm ghost" data-x="susp" ${prot ? 'disabled' : ''}>${d.suspended ? 'Retomar' : 'Suspender'}</button>
+        <select class="field" data-x="prio" ${prot ? 'disabled' : ''} style="width:auto">${PRIO.map(([v, n]) => `<option value="${v}" ${d.priority === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
+        ${d.path ? '<button class="btn sm ghost" data-x="open">Abrir local</button><button class="btn sm ghost" data-x="fw">Bloquear internet</button>' : ''}
+        <button class="btn sm ghost" data-x="web">Pesquisar na web</button></div>`;
+    $$('[data-goto]', pv).forEach(g => g.onclick = () => { focus = +g.dataset.goto; draw(); });
+    const act = async (fn, ok) => { try { await fn(); if (ok) toast(ok); } catch (e) { toast(e.message, true); } setTimeout(load, 500); };
+    const X = k => $(`[data-x="${k}"]`, pv);
+    X('kill').onclick = async () => { if (await confirmDlg('Finalizar ' + esc(d.name) + '?', '<p>Trabalho não salvo nele será perdido.</p>', 'Finalizar')) act(() => api('proc:kill', [pid]), 'Finalizado'); };
+    X('tree').onclick = async () => { if (await confirmDlg('Finalizar a árvore?', `<p>${esc(d.name)} e todos os processos filhos dele.</p>`, 'Finalizar')) act(() => api('procx:killTree', pid), 'Árvore finalizada'); };
+    X('susp').onclick = () => act(() => api('procx:suspend', pid, !d.suspended), d.suspended ? 'Retomado' : 'Suspenso — ele congela até você retomar');
+    X('prio').onchange = e => act(() => api('procx:priority', pid, e.target.value), 'Prioridade alterada');
+    if (X('open')) X('open').onclick = () => api('reveal', d.path);
+    if (X('fw')) X('fw').onclick = async () => { if (await confirmDlg('Bloquear a internet?', `<p>Cria regras no Firewall do Windows para <b data-noi18n>${esc(d.path)}</b>. Dá para liberar depois na carta The Web.</p>`, 'Bloquear')) act(() => api('fw:block', d.path, true), 'Internet bloqueada para ' + d.name); };
+    X('web').onclick = () => api('openExternal', 'https://duckduckgo.com/?q=' + encodeURIComponent((d.name || '') + ' processo'));
   };
   const foot = () => {
     ctx.setFoot(`<div class="sum"><b>${sel.size}</b> selecionados <span class="dim">— trabalho não salvo nesses programas será perdido</span></div><button class="btn big dark" id="e-kill" ${sel.size ? '' : 'disabled'}>Finalizar</button>`);
@@ -408,11 +533,38 @@ function procView(ctx) {
   };
   $('#e-q').oninput = e => { q = e.target.value.toLowerCase(); draw(); };
   $('#e-ref').onclick = load;
+  $('#e-tree').onclick = e => { treeMode = !treeMode; e.target.classList.toggle('on', treeMode); load(); };
   $('#e-auto').onclick = e => { auto = !auto; e.target.classList.toggle('on', auto); clearInterval(timer); if (auto) timer = setInterval(load, 5000); };
   scanningView(ctx.body, 'Observando processos'); load();
   return () => clearInterval(timer);
 };
 
+// ---------- Rede por processo (THE END) ----------
+function netView(ctx) {
+  let rows = [], q = '', blocked = [];
+  ctx.sub.innerHTML = `<input class="field searchbox" placeholder="buscar programa ou endereço..." id="n-q"><button class="btn ghost" id="n-ref">Atualizar</button>`;
+  const load = async () => {
+    scanningView(ctx.body, 'Escutando a rede');
+    try { [rows, blocked] = await Promise.all([api('procx:net'), api('fw:apps').catch(() => [])]); } catch (e) { toast(e.message, true); return; }
+    draw();
+  };
+  const draw = () => {
+    const isBlocked = p => p && blocked.some(b => b.program && b.program.toLowerCase() === p.toLowerCase());
+    const groups = new Map();
+    for (const r of rows) { if (q && !(r.name + ' ' + r.remote + ' ' + r.local).toLowerCase().includes(q)) continue; const k = r.pid; if (!groups.has(k)) groups.set(k, { pid: r.pid, name: r.name, path: r.path, list: [] }); groups.get(k).list.push(r); }
+    const g = [...groups.values()].sort((a, b) => b.list.filter(x => x.state === 'Established').length - a.list.filter(x => x.state === 'Established').length || b.list.length - a.list.length);
+    ctx.body.innerHTML = `<p class="small" style="margin-bottom:10px">Quem está usando a rede agora — conexões TCP e portas UDP de cada processo, como a aba Rede do System Informer. "Bloquear" cria regras no Firewall do Windows (ideia do simplewall).</p>
+      ${g.map(x => { const est = x.list.filter(c => c.state === 'Established').length; return `<details class="netg"><summary><b data-noi18n>${esc(x.name || 'pid ' + x.pid)}</b> <span class="tiny dim">pid ${x.pid}</span> <span class="chip">${est} ativas</span> <span class="chip">${x.list.length} no total</span>
+        ${x.path ? (isBlocked(x.path) ? `<span class="chip d2">bloqueado</span> <button class="btn sm ghost" data-unb="${esc(x.path)}">Liberar</button>` : `<button class="btn sm ghost" data-blk="${esc(x.path)}">Bloquear internet</button>`) : ''}</summary>
+        <div class="list" style="margin:6px 0 10px">${x.list.slice(0, 80).map(c => `<div class="row" style="grid-template-columns:50px 1fr 1fr 100px"><span class="tiny">${c.proto}</span><span class="tiny" data-noi18n>${esc(c.local)}</span><span class="tiny" data-noi18n>${esc(c.remote || '—')}</span><span class="tiny dim" data-noi18n>${esc(c.state)}</span></div>`).join('')}</div></details>`; }).join('') || '<div class="dim">nenhuma conexão</div>'}`;
+    $$('[data-blk]', ctx.body).forEach(b => b.onclick = async (e) => { e.preventDefault(); if (!await confirmDlg('Bloquear a internet?', `<p data-noi18n>${esc(b.dataset.blk)}</p>`, 'Bloquear')) return; try { await api('fw:block', b.dataset.blk, true); toast('Bloqueado'); load(); } catch (er) { toast(er.message, true); } });
+    $$('[data-unb]', ctx.body).forEach(b => b.onclick = async (e) => { e.preventDefault(); try { await api('fw:block', b.dataset.unb, false); toast('Liberado'); load(); } catch (er) { toast(er.message, true); } });
+  };
+  $('#n-q').oninput = e => { q = e.target.value.toLowerCase(); draw(); };
+  $('#n-ref').onclick = load;
+  load();
+  return () => {};
+}
 
 // ---------- Ceifador (auto-limpeza de processos) ----------
 const REAP_CATS = [
@@ -502,11 +654,12 @@ function reaperView(ctx) {
 
 MODULES.end = (ctx) => {
   let tab = 'proc', clean = null;
-  ctx.tools.innerHTML = `<div class="tabs"><button data-t="proc" class="on">Processos agora</button><button data-t="reap">Ceifador automático</button><button data-t="tw">Menos processos</button></div><span id="e-sub" style="display:flex;gap:8px;align-items:center"></span>`;
+  ctx.tools.innerHTML = `<div class="tabs"><button data-t="proc" class="on">Processos agora</button><button data-t="net">Rede</button><button data-t="reap">Ceifador automático</button><button data-t="tw">Menos processos</button></div><span id="e-sub" style="display:flex;gap:8px;align-items:center"></span>`;
   ctx.sub = $('#e-sub');
   const go = () => {
     if (typeof clean === 'function') clean(); clean = null; ctx.sub.innerHTML = ''; ctx.setFoot('');
     if (tab === 'proc') clean = procView(ctx);
+    else if (tab === 'net') clean = netView(ctx);
     else if (tab === 'reap') clean = reaperView(ctx);
     else { ctx.body.innerHTML = `<p class="small" style="margin-bottom:12px">Ajustes que diminuem de vez quantos processos ficam rodando — o oposto de ficar finalizando um por um. Inclui as dicas do vídeo do iGust sobre reduzir processos (agrupar o svchost, cortar apps em segundo plano).</p><div id="e-tw"></div>`; catalogView($('#e-tw'), 'end'); }
   };
@@ -706,6 +859,28 @@ const ALTS = [
 // ============ 11 THE STRANGER ============
 MODULES.stranger = (ctx) => {
   let tab = 'win', apps = [], store = [], q = '', sort = { k: 'size', d: -1 };
+  const bsel = new Set();
+  const KINDN = { msi: 'MSI silencioso', inno: 'Inno Setup silencioso', nsis: 'NSIS silencioso', quiet: 'comando silencioso do programa', manual: 'sem modo silencioso — abre o desinstalador' };
+  const bfoot = () => {
+    if (tab !== 'win') return;
+    ctx.setFoot(`<div class="sum"><b>${bsel.size}</b> marcados <span class="dim">— um por vez, esperando cada desinstalador terminar</span></div><div style="display:flex;gap:8px"><button class="btn ghost" id="b-clr" ${bsel.size ? '' : 'disabled'}>Limpar</button><button class="btn big dark" id="b-run" ${bsel.size ? '' : 'disabled'}>Desinstalar em massa</button></div>`);
+    $('#b-clr').onclick = () => { bsel.clear(); draw(); };
+    $('#b-run').onclick = bulk;
+  };
+  const bulk = async () => {
+    const list = apps.filter(a => bsel.has(a.name)).map(a => ({ name: a.name, un: a.un, quiet: a.quiet, msi: !!a.msi, guid: a.guid, key: a.key, loc: a.loc }));
+    let kinds = [];
+    try { kinds = await api('uninst:analyze', list); } catch (e) { toast(e.message, true); return; }
+    const silent = kinds.filter(k => k.kind !== 'manual').length;
+    if (!await confirmDlg('Desinstalar ' + list.length + ' programa(s)?', `<p>${silent} de ${list.length} saem em silêncio. Os outros abrem o próprio desinstalador para você terminar.</p>
+      <div class="list" style="margin:10px 0;max-height:240px;overflow:auto">${kinds.map(k => `<div class="row" style="grid-template-columns:1fr 210px"><span class="nm" data-noi18n>${esc(k.name)}</span><span class="tiny ${k.kind === 'manual' ? 'dim' : 'ink'}">${KINDN[k.kind] || k.kind}</span></div>`).join('')}</div>
+      <p class="small dim">Depois dá para caçar os restos deles na aba Resquícios.</p>`, 'Desinstalar')) return;
+    const r = await streamModal('Desinstalação em massa', sid => api('uninst:run', list, sid));
+    const gone = (r && r.result || []).filter(x => x.gone).length;
+    if (gone) await autopsy('purge', { n: gone, survivors: list.length - gone });
+    bsel.clear(); apps = []; await load();
+    if (gone && await confirmDlg('Caçar os restos?', `<p>${gone} programa(s) saíram. Quer procurar as pastas e entradas que eles deixaram para trás?</p>`, 'Caçar resquícios', false)) $('[data-t="left"]', ctx.tools).click();
+  };
   ctx.tools.innerHTML = `<div class="tabs"><button data-t="win" class="on">Programas</button><button data-t="store">Apps da Store</button><button data-t="alt">Alternativas open source</button><button data-t="inst">Instalar (WinUtil)</button><button data-t="left">Resquícios</button><button data-t="edge">Microsoft Edge</button><button data-t="comp">Componentes</button></div><input class="field searchbox" placeholder="buscar..." id="st-q">`;
   const load = async () => {
     scanningView(ctx.body, 'Reconhecendo estranhos');
@@ -727,14 +902,16 @@ MODULES.stranger = (ctx) => {
       $$('[data-alt]', ctx.body).forEach(b => b.onclick = () => installAlly(ALTS.find(x => x.id === b.dataset.alt)));
     } else if (tab === 'win') {
       let l = apps.filter(a => !q || (a.name + ' ' + a.pub).toLowerCase().includes(q)); l = sorter(l, sort.k, sort.d);
-      ctx.body.innerHTML = `<p class="small" style="margin-bottom:10px">${apps.length} programas · ${fmtBytes(apps.reduce((a, x) => a + (x.size || 0), 0))} (tamanho informado pelos instaladores). Desinstalar abre o desinstalador oficial do programa.</p>
-        <div class="list"><div class="row head" style="grid-template-columns:1fr 110px 90px 90px 120px"><span data-sort="name">nome</span><span data-sort="ver">versão</span><span data-sort="date">instalado</span><span class="r" data-sort="size">tamanho</span><span></span></div>
-        ${l.map(a => `<div class="row" style="grid-template-columns:1fr 110px 90px 90px 120px"><span class="nm"><b>${esc(a.name)}</b><br><span class="tiny dim">${esc(a.pub)}</span></span><span class="tiny">${esc(a.ver)}</span><span class="tiny">${fdate(a.date)}</span><span class="sz">${a.size ? fmtBytes(a.size) : '—'}</span><span class="r"><button class="btn sm ghost" data-un="${esc(a.name)}">Desinstalar</button></span></div>`).join('')}</div>`;
+      ctx.body.innerHTML = `<p class="small" style="margin-bottom:10px">${apps.length} programas · ${fmtBytes(apps.reduce((a, x) => a + (x.size || 0), 0))} (tamanho informado pelos instaladores). Marque vários para desinstalar em massa e em silêncio (como o Bulk Crap Uninstaller), ou use o botão de cada um para abrir o desinstalador normal.</p>
+        <div class="list"><div class="row head" style="grid-template-columns:18px 1fr 110px 90px 90px 120px"><span></span><span data-sort="name">nome</span><span data-sort="ver">versão</span><span data-sort="date">instalado</span><span class="r" data-sort="size">tamanho</span><span></span></div>
+        ${l.map(a => `<div class="row" style="grid-template-columns:18px 1fr 110px 90px 90px 120px"><input type="checkbox" class="ck" data-bun="${esc(a.name)}" ${bsel.has(a.name) ? 'checked' : ''}><span class="nm"><b data-noi18n>${esc(a.name)}</b><br><span class="tiny dim" data-noi18n>${esc(a.pub)}</span></span><span class="tiny" data-noi18n>${esc(a.ver)}</span><span class="tiny">${fdate(a.date)}</span><span class="sz">${a.size ? fmtBytes(a.size) : '—'}</span><span class="r"><button class="btn sm ghost" data-un="${esc(a.name)}">Desinstalar</button></span></div>`).join('')}</div>`;
       $$('[data-un]', ctx.body).forEach(b => b.onclick = async () => {
         const a = apps.find(x => x.name === b.dataset.un);
         if (!await confirmDlg('Expulsar o estranho?', `<p>Abrir o desinstalador de <b>${esc(a.name)}</b>?</p><p class="tiny dim" style="margin-top:6px">${esc(a.un)}</p>`, 'Desinstalar')) return;
         await api('apps:uninstall', a.un); toast('Desinstalador aberto — siga as instruções dele.');
       });
+      $$('[data-bun]', ctx.body).forEach(k => k.onchange = () => { k.checked ? bsel.add(k.dataset.bun) : bsel.delete(k.dataset.bun); bfoot(); });
+      bfoot();
     } else {
       let l = store.filter(a => !q || a.name.toLowerCase().includes(q)); l = sorter(l, 'name', 1);
       ctx.body.innerHTML = `<p class="small" style="margin-bottom:10px">${store.length} apps da Microsoft Store removíveis (frameworks e componentes do sistema ficam de fora).</p>
@@ -829,11 +1006,26 @@ MODULES.web = (ctx) => { const cl = actionModule(ctx, [
 ]);
   const box = h(`<div><div class="group-title">Trocar DNS (WinUtil)</div><p class="small" style="margin-bottom:10px">Aplica nos adaptadores conectados. "DHCP" volta ao DNS automático do roteador.</p><div id="dns-cur" class="small dim" style="margin-bottom:10px">lendo DNS atual...</div><div class="grid-actions" id="dns-list"></div></div>`);
   ctx.body.insertBefore(box, $('#act-out', ctx.body));
+  const fw = h(`<div><div class="group-title">Firewall por programa (simplewall)</div><p class="small" style="margin-bottom:8px">Corte a internet de qualquer programa com regras no Firewall do Windows — o que o simplewall faz, sem instalar nada. Para ver quem está conectado agora, use a aba <b>Rede</b> da carta The End.</p>
+    <div id="fw-st" class="small dim" style="margin-bottom:8px"></div><div id="fw-list" class="list" style="margin-bottom:8px"></div><button class="btn ghost" id="fw-add">Bloquear um programa...</button></div>`);
+  ctx.body.insertBefore(fw, $('#act-out', ctx.body));
+  const fwLoad = async () => {
+    try {
+      const [st, apps] = await Promise.all([api('fw:status'), api('fw:apps')]);
+      const off = (st && st.profiles || []).filter(x => !x.on).map(x => x.name);
+      $('#fw-st').innerHTML = off.length ? `<span class="chip d2">firewall desligado: ${esc(off.join(', '))}</span> as regras só funcionam com o Firewall do Windows ligado.` : '<span class="chip on">Firewall do Windows ligado</span>';
+      const progs = [...new Map(apps.map(a => [a.program.toLowerCase(), a])).values()];
+      $('#fw-list').innerHTML = progs.map(a => `<div class="row" style="grid-template-columns:1fr 110px"><span class="path" data-noi18n title="${esc(a.program)}">${esc(a.program)}</span><span class="r"><button class="btn sm ghost" data-fwun="${esc(a.program)}">Liberar</button></span></div>`).join('') || '<div class="row dim">nenhum programa bloqueado</div>';
+      $$('[data-fwun]', fw).forEach(b => b.onclick = async () => { try { await api('fw:block', b.dataset.fwun, false); toast('Liberado'); fwLoad(); } catch (e) { toast(e.message, true); } });
+    } catch (e) { $('#fw-st').textContent = e.message; }
+  };
+  $('#fw-add').onclick = async () => { const p = await api('pickExe'); if (!p) return; try { await api('fw:block', p, true); toast('Internet bloqueada'); fwLoad(); } catch (e) { toast(e.message, true); } };
+  fwLoad();
   const tw = h('<div></div>'); ctx.body.insertBefore(tw, $('#act-out', ctx.body)); catalogView(tw, 'web');
   const cur = async () => { try { const c = await api('wu:dnsCurrent'); $('#dns-cur').innerHTML = c.map(a => `<b class="ink">${esc(a.name)}</b>: ${esc((a.dns || []).join(', ') || 'automático')}`).join(' · '); } catch { $('#dns-cur').textContent = ''; } };
   api('wu:dns').then(d => {
     const DESC = { Google: 'Rápido e estável.', Cloudflare: 'O mais rápido na maioria dos lugares, focado em privacidade.', Cloudflare_Malware: 'Cloudflare bloqueando malware.', Cloudflare_Malware_Adult: 'Cloudflare bloqueando malware e conteúdo adulto.', Open_DNS: 'OpenDNS (Cisco).', Quad9: 'Bloqueia domínios maliciosos.', AdGuard_Ads_Trackers: 'Bloqueia anúncios e rastreadores.', AdGuard_Ads_Trackers_Malware_Adult: 'AdGuard + malware + adulto.' };
-    $('#dns-list').innerHTML = [['DHCP', { Primary: 'automático' }], ...Object.entries(d)].map(([k, v]) => `<div class="act"><h4>${esc(k.replace(/_/g, ' '))}</h4><p>${esc(DESC[k] || 'Volta ao DNS do roteador.')}<br><span class="tiny">${esc(v.Primary)}${v.Secondary ? ' · ' + esc(v.Secondary) : ''}</span></p><button class="btn sm ${k === 'DHCP' ? 'ghost' : ''}" data-dns="${esc(k)}">Usar</button></div>`).join('');
+    $('#dns-list').innerHTML = [['DHCP', { Primary: 'automático' }], ...Object.entries(d || {})].map(([k, v]) => `<div class="act"><h4>${esc(k.replace(/_/g, ' '))}</h4><p>${esc(DESC[k] || 'Volta ao DNS do roteador.')}<br><span class="tiny">${esc(v.Primary)}${v.Secondary ? ' · ' + esc(v.Secondary) : ''}</span></p><button class="btn sm ${k === 'DHCP' ? 'ghost' : ''}" data-dns="${esc(k)}">Usar</button></div>`).join('');
     $$('[data-dns]', box).forEach(b => b.onclick = async () => { await streamModal('DNS → ' + b.dataset.dns, sid => api('wu:dnsSet', b.dataset.dns, sid)); cur(); });
   });
   cur();

@@ -167,6 +167,8 @@ const SETUP_STEPS = [
       <div class="opt"><div class="grow"><h4>Modo leve</h4><p>Desliga animações, desfoques, glitch e texturas pesadas e lê o sistema com menos frequência. "Automático" liga sozinho em PCs com até 4 GB de RAM ou 2 núcleos lógicos. Agora: <b>${STATE.lite ? 'leve' : 'completo'}</b>.</p></div>
         <select class="field" id="pf-lite">${[['auto', 'automático'], ['on', 'sempre leve'], ['off', 'sempre completo']].map(([k, n]) => `<option value="${k}" ${pf.lite === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
       <div class="opt"><div class="grow"><h4>Aceleração de GPU na interface</h4><p>Desligue se a janela piscar, ficar preta ou travar (drivers de vídeo antigos, Intel HD antigas). Vale depois de reabrir o app.</p></div>${tgl(pf.gpu !== false, 'gpu')}</div>
+      <div class="group-title" style="margin-top:22px">Atalhos de teclado</div>
+        <div class="row" style="grid-template-columns:1fr auto"><span class="small">Abrir cartas, Cyber Tortura, purificar RAM e mais pelo teclado — dentro do app (Ctrl+1…) ou em qualquer lugar do Windows (Ctrl+Alt+…).</span><button class="btn ghost" id="hk-open">Configurar atalhos</button></div>
       <div class="group-title" style="margin-top:22px">Atualizações rápidas</div>
       <div class="opt"><div class="grow"><h4>Atualizar pelo GitHub, sem novo instalador</h4><p>O app baixa só o pacote novo (~15 MB) das Releases do repositório, confere a assinatura digital e reinicia. Versão atual: <b>v${esc(info.running || STATE.env.version)}</b>${info.updated ? ` (${tr('atualizada sobre o executável')} v${esc(info.shell)})` : ''}.</p>
         <div style="display:grid;grid-template-columns:1fr auto auto;gap:8px;margin-top:10px"><input class="field" id="up-repo" value="${esc(up.repo || '')}" placeholder="dono/repositório"><button class="btn ghost" id="up-check">Verificar agora</button>${info.updated ? '<button class="btn ghost" id="up-back">Voltar à versão do instalador</button>' : ''}</div>
@@ -185,6 +187,7 @@ const SETUP_STEPS = [
     $('#bt-freq', m).onchange = e => setB({ tortura: { freq: e.target.value } });
     $('#pf-lite', m).onchange = async e => { pf.lite = e.target.value; await saveCfg({ perf: pf }); applyFx(); };
     $('#up-repo', m).onchange = async e => { up.repo = e.target.value.trim(); await saveCfg({ update: up }); };
+    if ($('#hk-open', m)) $('#hk-open', m).onclick = () => openShortcuts('keys');
     $('#up-check', m).onclick = async () => { $('#up-out').textContent = '> consultando GitHub...'; const r = await checkUpdate(true); $('#up-out').textContent = !r ? '> não foi possível consultar (repositório existe e tem releases?)' : r.available ? `> v${r.version} disponível!` : r.reason ? '> ' + r.reason : `> você está na mais nova (v${r.running}).`; if (r && r.available) updateModal(); };
     if ($('#up-back', m)) $('#up-back', m).onclick = async () => { await api('upd:rollback'); toast('Na próxima abertura o app volta para a versão do instalador.'); };
   },
@@ -238,6 +241,7 @@ function enterCourt() {
     if (!STATE.lite) c.onmousemove = e => { const r = f.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; f.style.transform = `rotateY(${x * 18}deg) rotateX(${-y * 18}deg) translateY(-6px)`; };
     c.onmouseleave = () => f.style.transform = '';
   });
+  if (typeof hkDecorate === 'function') hkDecorate();
   $('#quick').onclick = quickJudgement;
   $('#ar-setups').onclick = openSetups; $('#ar-sc').onclick = openShortcuts;
   $('#ar-st').onclick = $('#vitals').onclick = () => openModule('eye');
@@ -281,7 +285,7 @@ function openModule(id) {
       <h2>${esc(c.title)}</h2>
       <span class="fn">${esc(c.fn)}</span>
       <p>${esc(c.desc)}</p>
-      ${c.ally ? `<div class="ally"><span class="tiny">ALIADO OPEN SOURCE</span><b>${esc(c.ally.name)}</b>${esc(c.ally.desc)}<br><button class="btn sm" id="md-ally">Instalar via winget</button></div>` : lainImg('', pick(LAIN))}
+      ${c.ally ? `<div class="ally"><span class="tiny">ALIADO OPEN SOURCE</span><b>${esc(c.ally.name)}</b>${esc(c.ally.desc)}<br><button class="btn sm" id="md-ally">Instalar</button></div>` : lainImg('', pick(LAIN))}
       <button class="btn back" id="md-back">Voltar ao tribunal <span class="kbd">ESC</span></button>
     </aside>
     <section class="md-main">
@@ -308,13 +312,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modul
 
 // ---------- instalar aliado/alternativa open source ----------
 async function installAlly(a) {
-  if (!await confirmDlg('Instalar ' + esc(a.name) + '?', `<p>Vai rodar <b>winget install --id ${esc(a.id)}</b> (fonte oficial do winget). O instalador pode abrir uma janela própria.</p>`, 'Instalar', false)) return;
-  const sb = { id: 's' + Math.random().toString(36).slice(2) };
-  let log = '';
-  const off = on('stream', d => { if (d.id === sb.id) log += d.data; });
-  toast('Instalando ' + a.name + '...');
-  try { const r = await api('winget:install', a.id, sb.id); off(); r.code === 0 ? toast(a.name + ' instalado ✓') : modal({ title: 'WINGET', heading: 'Algo deu errado', body: `<div class="out" style="max-height:300px">${esc(log.slice(-4000))}</div>` }); }
-  catch (e) { off(); toast(e.message, true); }
+  if (!await confirmDlg('Instalar ' + esc(a.name) + '?', `<p>Primeiro pelo <b>winget</b> (fonte oficial). Se o winget faltar ou falhar, os aliados open source são baixados direto da Release oficial do projeto no GitHub e instalados em silêncio.</p><p class="tiny dim" style="margin-top:6px">${esc(a.id)}</p>`, 'Instalar', false)) return;
+  const r = await streamModal('Instalando ' + a.name, sid => api('ally:install', a.id, sid));
+  if (r && r.code === 0) { toast(a.name + (r.already ? ' já estava instalado ✓' : ' instalado ✓')); tlog('ok', `aliado: ${a.name} (${r.method})`); }
+  else toast('Não deu para instalar ' + a.name + ' — veja o terminal.', true);
+  return r;
 }
 
 // ---------- CYBER TORTURA (juízo rápido com várias opções) ----------
