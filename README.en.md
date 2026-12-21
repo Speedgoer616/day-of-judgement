@@ -33,7 +33,7 @@ Under the aesthetic it is a serious tool: native PowerShell, reversible tweaks, 
 
 ## ⬇ Download
 
-1. Grab `Day_of_Judgement_v3.0_win64.zip` from the [latest Release](https://github.com/Speedgoer616/day-of-judgement/releases/latest).
+1. On the [Releases](https://github.com/Speedgoer616/day-of-judgement/releases) page, grab the app `.zip` (`Day.of.Judgement-win32-x64.zip`) from the newest version that has one. Once opened, the app updates itself to the latest version.
 2. Extract the whole folder (don't run it from inside the .zip).
 3. Open **Day of Judgement.exe** and accept the administrator prompt (UAC). It is required: system cleanup, services and registry need admin rights.
 4. If SmartScreen says "unrecognized app": **More info → Run anyway** (the executable is not signed with a paid certificate).
