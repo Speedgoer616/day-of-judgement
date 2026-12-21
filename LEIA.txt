@@ -1,3 +1,3 @@
 Arquivos temporários para anexar nas Releases. Pode apagar este branch depois.
 - doj-app.asar e doj-update.json: atualização 3.1.0
-- doj-zip.parte0 + parte1: app completo v3.0 (juntar com copy /b)
+- dojzip31.parte0 + parte1: app completo v3.1 (Day_of_Judgement_v3.1_win64.zip)
